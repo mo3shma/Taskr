@@ -1,0 +1,74 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg: #f6f1e7;
+  --card: #ffffff;
+  --ink: #111111;
+  --muted: #5b564c;
+  --accent: #ffd23f;
+  --pink: #ff8fb1;
+  --blue: #7ab7ff;
+  --green: #7be0a0;
+  --orange: #ffa95c;
+  --shadow: 4px 4px 0 0 var(--ink);
+}
+
+.dark {
+  --bg: #0f0f0f;
+  --card: #1a1a1a;
+  --ink: #f2ede2;
+  --muted: #a39d90;
+  --shadow: 4px 4px 0 0 var(--ink);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-pink: var(--pink);
+  --color-blue: var(--blue);
+  --color-green: var(--green);
+  --color-orange: var(--orange);
+  --font-sans: var(--font-grotesk);
+  --font-mono: var(--font-space-mono);
+  --shadow-brut: var(--shadow);
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-grotesk), system-ui, sans-serif;
+}
+
+/* Neo-brutalist primitives */
+.brut-card {
+  background: var(--card);
+  border: 2px solid var(--ink);
+  box-shadow: var(--shadow);
+}
+.brut-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0 1rem;
+  font-weight: 700;
+  background: var(--accent);
+  color: #111;
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 0 var(--ink);
+  transition: transform 0.08s, box-shadow 0.08s;
+}
+.brut-btn:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 0 var(--ink); }
+.brut-btn:active { transform: translate(3px, 3px); box-shadow: 0 0 0 0 var(--ink); }
+
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
