@@ -1,0 +1,186 @@
+"use client";
+
+import Link from "next/link";
+import { useState, useTransition } from "react";
+import {
+  DndContext, DragOverlay, PointerSensor, TouchSensor, closestCorners, useDroppable, useSensor, useSensors,
+  type DragEndEvent, type DragStartEvent,
+} from "@dnd-kit/core";
+import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { Plus } from "lucide-react";
+import { SECTIONS, type BoardTask, type Section } from "@/lib/tasks";
+import { createTask, moveTask } from "@/app/(app)/board/actions";
+
+function Card({ task }: { task: BoardTask }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: task.id,
+    data: { section: task.section },
+  });
+  return (
+    <div
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.4 : 1 }}
+      {...attributes}
+      {...listeners}
+      className="brut-card touch-manipulation p-3"
+    >
+      <Link href={`/tasks/${task.id}`} className="block font-bold leading-snug hover:underline" draggable={false}>
+        {task.title}
+      </Link>
+      <div className="mt-2 flex flex-wrap gap-1.5 font-mono text-xs">
+        <span className="border-2 border-ink bg-accent px-1.5 text-[#111]">{task.priority}</span>
+        {task.dueEnd && (
+          <span className={`border-2 border-ink px-1.5 ${task.overdue ? "bg-pink text-[#111]" : "bg-card"}`}>
+            {task.overdue ? "overdue " : ""}{task.dueEnd}
+          </span>
+        )}
+        {task.project && <span className="border-2 border-ink bg-blue px-1.5 text-[#111]">{task.project}</span>}
+      </div>
+      {task.assignee && <div className="mt-2 text-sm text-muted">{task.assignee}</div>}
+    </div>
+  );
+}
+
+function Column({
+  section, tasks, canEdit, onAdd, className,
+}: {
+  section: (typeof SECTIONS)[number]; tasks: BoardTask[]; canEdit: boolean;
+  onAdd: (s: Section, title: string) => void; className?: string;
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id: `col:${section.value}`, data: { section: section.value } });
+  const [adding, setAdding] = useState(false);
+  return (
+    <section className={`flex w-72 shrink-0 flex-col gap-3 ${className ?? ""}`} aria-label={section.label}>
+      <header className="flex items-center justify-between border-2 border-ink px-3 py-2" style={{ background: section.color }}>
+        <h2 className="font-bold text-[#111]">{section.label}</h2>
+        <span className="font-mono text-sm text-[#111]">{tasks.length}</span>
+      </header>
+      <div ref={setNodeRef} className={`flex min-h-24 flex-1 flex-col gap-3 p-1 ${isOver ? "outline-2 outline-dashed outline-ink" : ""}`}>
+        <SortableContext items={tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
+          {tasks.map((t) => <Card key={t.id} task={t} />)}
+        </SortableContext>
+      </div>
+      {canEdit &&
+        (adding ? (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const title = String(new FormData(e.currentTarget).get("title") ?? "").trim();
+              if (title) onAdd(section.value, title);
+              setAdding(false);
+            }}
+          >
+            <input
+              name="title" autoFocus placeholder="Task title, then Enter"
+              onBlur={() => setAdding(false)}
+              className="min-h-12 w-full border-2 border-ink bg-card px-3"
+            />
+          </form>
+        ) : (
+          <button onClick={() => setAdding(true)} className="flex min-h-12 items-center gap-2 border-2 border-dashed border-ink px-3 font-bold">
+            <Plus size={18} /> New task
+          </button>
+        ))}
+    </section>
+  );
+}
+
+export function Board({ initial, canEdit }: { initial: BoardTask[]; canEdit: boolean }) {
+  const [tasks, setTasks] = useState(initial);
+  const [prev, setPrev] = useState(initial);
+  const [active, setActive] = useState<BoardTask | null>(null);
+  const [tab, setTab] = useState<Section>("sprint_backlog");
+  const [, start] = useTransition();
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
+  );
+
+  // Re-sync with server data after a revalidation.
+  if (prev !== initial) {
+    setPrev(initial);
+    setTasks(initial);
+  }
+
+  const bySection = (s: Section) => tasks.filter((t) => t.section === s).sort((a, b) => a.position - b.position);
+
+  function onDragStart(e: DragStartEvent) {
+    setActive(tasks.find((t) => t.id === e.active.id) ?? null);
+  }
+
+  function onDragEnd(e: DragEndEvent) {
+    setActive(null);
+    if (!canEdit || !e.over) return;
+    const id = String(e.active.id);
+    const overId = String(e.over.id);
+    const moving = tasks.find((t) => t.id === id);
+    if (!moving || id === overId) return;
+
+    let target: Section;
+    let overTask: BoardTask | undefined;
+    if (overId.startsWith("col:")) target = overId.slice(4) as Section;
+    else {
+      overTask = tasks.find((t) => t.id === overId);
+      if (!overTask) return;
+      target = overTask.section;
+    }
+    const col = bySection(target).filter((t) => t.id !== id);
+    let index = overTask ? col.findIndex((t) => t.id === overTask!.id) : col.length;
+    if (overTask && moving.section === target && moving.position < overTask.position) index += 1;
+    const before = col[index - 1]?.position;
+    const after = col[index]?.position;
+    const position =
+      before === undefined && after === undefined ? 1000
+      : before === undefined ? after! - 1000
+      : after === undefined ? before + 1000
+      : (before + after) / 2;
+
+    setTasks((ts) => ts.map((t) => (t.id === id ? { ...t, section: target, position, status: target === "done" ? "done" : t.status } : t)));
+    start(async () => {
+      try {
+        await moveTask({ id, section: target, position });
+      } catch {
+        setTasks(initial);
+      }
+    });
+  }
+
+  function onAdd(section: Section, title: string) {
+    start(async () => {
+      await createTask({ title, section });
+    });
+  }
+
+  return (
+    <div>
+      <h1 className="mb-4 text-3xl font-bold">Tasks</h1>
+
+      {/* Mobile: one section at a time */}
+      <div className="mb-4 flex gap-2 overflow-x-auto pb-2 md:hidden" role="tablist">
+        {SECTIONS.map((s) => (
+          <button
+            key={s.value} role="tab" aria-selected={tab === s.value} onClick={() => setTab(s.value)}
+            className={`min-h-12 shrink-0 border-2 border-ink px-3 font-bold ${tab === s.value ? "bg-accent text-[#111] shadow-[3px_3px_0_0_var(--ink)]" : "bg-card"}`}
+          >
+            {s.label} <span className="font-mono text-xs">{bySection(s.value).length}</span>
+          </button>
+        ))}
+      </div>
+
+      <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={onDragStart} onDragEnd={onDragEnd}>
+        <div className="flex gap-5 md:overflow-x-auto md:pb-6">
+          {SECTIONS.map((s) => (
+            <Column
+              key={s.value} section={s} tasks={bySection(s.value)} canEdit={canEdit} onAdd={onAdd}
+              className={tab === s.value ? "w-full md:w-72" : "hidden md:flex"}
+            />
+          ))}
+        </div>
+        <DragOverlay>
+          {active && <div className="brut-card p-3 font-bold">{active.title}</div>}
+        </DragOverlay>
+      </DndContext>
+    </div>
+  );
+}

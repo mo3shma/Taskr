@@ -1,8 +1,34 @@
-export default function Page() {
-  return (
-    <div className="brut-card max-w-xl p-6">
-      <h1 className="text-3xl font-bold">Board</h1>
-      <p className="mt-2 font-mono text-sm text-muted">Coming soon.</p>
-    </div>
-  );
+import { and, asc, eq, sql } from "drizzle-orm";
+import { db } from "@/db";
+import { projects, taskAssignees, tasks, user } from "@/db/schema";
+import { requireUser } from "@/lib/session";
+import type { BoardTask } from "@/lib/tasks";
+import { Board } from "@/components/board";
+
+export default async function BoardPage() {
+  const me = await requireUser();
+  const rows = await db
+    .select({
+      id: tasks.id,
+      title: tasks.title,
+      section: tasks.section,
+      status: tasks.status,
+      priority: tasks.priority,
+      dueEnd: tasks.dueEnd,
+      position: tasks.position,
+      assignee: sql<string | null>`(select u.name from ${taskAssignees} ta join ${user} u on u.id = ta.user_id where ta.task_id = ${tasks.id} and ta.role = 'assignee' limit 1)`,
+      project: projects.name,
+    })
+    .from(tasks)
+    .leftJoin(projects, eq(projects.id, tasks.projectId))
+    .where(and(sql`${tasks.parentId} is null`))
+    .orderBy(asc(tasks.position));
+
+  const today = new Date().toISOString().slice(0, 10);
+  const data: BoardTask[] = rows.map((r) => ({
+    ...r,
+    overdue: !!r.dueEnd && r.dueEnd < today && r.status !== "done",
+  }));
+
+  return <Board initial={data} canEdit={(me as { role?: string }).role !== "viewer"} />;
 }
