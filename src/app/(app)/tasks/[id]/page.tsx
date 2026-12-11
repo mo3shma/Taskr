@@ -1,15 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { asc, desc, eq, ne } from "drizzle-orm";
+import { asc, desc, eq, ne, sql } from "drizzle-orm";
 import { ArrowLeft, X } from "lucide-react";
 import { db } from "@/db";
 import {
-  activity, projects, taskAssignees, taskDependencies, taskOptionLinks, taskOptions, tasks, user,
+  activity, comments, projects, taskAssignees, taskDependencies, taskOptionLinks, taskOptions, tasks, user,
 } from "@/db/schema";
 import { TaskForm } from "@/components/task-form";
 import { requireUser } from "@/lib/session";
 import { SECTIONS } from "@/lib/tasks";
-import { addBlocker, addSubtask, deleteTask, removeBlocker, updateTask } from "../actions";
+import { addBlocker, addComment, addSubtask, deleteComment, deleteTask, removeBlocker, toggleSubtask, updateTask } from "../actions";
 
 export default async function TaskPage({ params }: { params: Promise<{ id: string }> }) {
   const me = await requireUser();
@@ -18,13 +18,16 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   const [task] = await db.select().from(tasks).where(eq(tasks.id, id));
   if (!task) notFound();
 
-  const [people, options, projectList, links, assigned, subtasks, blockers, candidates, log] = await Promise.all([
+  const [people, options, projectList, links, assigned, subtasks, blockers, candidates, log, thread] = await Promise.all([
     db.select({ id: user.id, name: user.name }).from(user).orderBy(asc(user.name)),
     db.select().from(taskOptions).orderBy(asc(taskOptions.name)),
     db.select({ id: projects.id, name: projects.name }).from(projects).orderBy(asc(projects.name)),
     db.select({ id: taskOptionLinks.optionId }).from(taskOptionLinks).where(eq(taskOptionLinks.taskId, id)),
     db.select().from(taskAssignees).where(eq(taskAssignees.taskId, id)),
-    db.select({ id: tasks.id, title: tasks.title, status: tasks.status }).from(tasks).where(eq(tasks.parentId, id)).orderBy(asc(tasks.createdAt)),
+    db.select({
+      id: tasks.id, title: tasks.title, status: tasks.status, due: tasks.dueEnd,
+      who: sql<string | null>`(select string_agg(u.name, ', ') from task_assignees ta join "user" u on u.id = ta.user_id where ta.task_id = tasks.id and ta.role = 'assignee')`,
+    }).from(tasks).where(eq(tasks.parentId, id)).orderBy(asc(tasks.createdAt)),
     db
       .select({ id: tasks.id, title: tasks.title })
       .from(taskDependencies)
@@ -38,15 +41,22 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       .where(eq(activity.taskId, id))
       .orderBy(desc(activity.createdAt))
       .limit(30),
+    db
+      .select({ id: comments.id, body: comments.body, at: comments.createdAt, userId: comments.userId, who: user.name })
+      .from(comments)
+      .leftJoin(user, eq(user.id, comments.userId))
+      .where(eq(comments.taskId, id))
+      .orderBy(asc(comments.createdAt)),
   ]);
 
   const readOnly = (me as { role?: string }).role === "viewer";
-  const field = "min-h-12 w-full border-2 border-ink bg-card px-3 text-base";
+  const field = "min-h-10 w-full border-2 border-ink bg-card px-3 text-sm";
+  const inline = "min-h-10 border-2 border-ink bg-card px-3 text-sm";
   const section = SECTIONS.find((s) => s.value === task.section);
 
   return (
-    <div className="grid max-w-3xl gap-6">
-      <Link href="/board" className="inline-flex min-h-12 items-center gap-2 font-bold">
+    <div className="grid max-w-3xl gap-4">
+      <Link href="/board" className="inline-flex min-h-10 items-center gap-2 font-bold">
         <ArrowLeft size={20} /> Back to board
       </Link>
       <p className="font-mono text-sm text-muted">{section?.label ?? "No section"}</p>
@@ -68,36 +78,77 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       </TaskForm>
 
       <section className="brut-card p-4">
-        <h2 className="mb-3 text-xl font-bold">Sub-tasks ({subtasks.length})</h2>
-        <ul className="grid gap-2">
+        <h2 className="mb-3 text-sm font-bold">Sub-tasks ({subtasks.filter((x) => x.status === "done").length}/{subtasks.length})</h2>
+        <ul className="grid gap-1.5">
           {subtasks.map((s) => (
-            <li key={s.id}>
-              <Link href={`/tasks/${s.id}`} className="flex min-h-12 items-center gap-2 border-2 border-ink px-3 font-bold">
-                <span className="font-mono text-xs">{s.status === "done" ? "[x]" : "[ ]"}</span> {s.title}
-              </Link>
+            <li key={s.id} className="flex items-center gap-2 border border-ink/40 px-2 py-1.5 text-sm">
+              {readOnly ? (
+                <span className="font-mono text-xs">{s.status === "done" ? "[x]" : "[ ]"}</span>
+              ) : (
+                <form action={toggleSubtask}>
+                  <input type="hidden" name="id" value={s.id} />
+                  <input type="hidden" name="parentId" value={id} />
+                  <button aria-label={s.status === "done" ? "Mark not done" : "Mark done"} className="flex size-5 items-center justify-center border-2 border-ink text-xs font-bold" style={s.status === "done" ? { background: "#7be0a0", color: "#111" } : undefined}>
+                    {s.status === "done" ? "✓" : ""}
+                  </button>
+                </form>
+              )}
+              <Link href={`/tasks/${s.id}`} className={`flex-1 font-semibold hover:underline ${s.status === "done" ? "line-through opacity-60" : ""}`}>{s.title}</Link>
+              {s.who && <span className="font-mono text-xs text-muted">{s.who}</span>}
+              {s.due && <span className="font-mono text-xs text-muted">{s.due}</span>}
             </li>
           ))}
         </ul>
         {!readOnly && (
-          <form action={addSubtask} className="mt-3 flex gap-2">
+          <form action={addSubtask} className="mt-3 flex flex-wrap gap-2">
             <input type="hidden" name="parentId" value={id} />
-            <input name="title" required placeholder="Add a sub-task" className={field} />
+            <input name="title" required placeholder="Add a sub-task" className={`${inline} min-w-48 flex-1`} />
+            <select name="assignee" className={inline} defaultValue="">
+              <option value="">Unassigned</option>
+              {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+            <input name="due" type="date" aria-label="Due date" className={inline} />
             <button className="brut-btn">Add</button>
           </form>
         )}
       </section>
 
       <section className="brut-card p-4">
-        <h2 className="mb-3 text-xl font-bold">Blocked by ({blockers.length})</h2>
+        <h2 className="mb-3 text-sm font-bold">Comments ({thread.length})</h2>
+        <ul className="grid gap-2">
+          {thread.length === 0 && <li className="font-mono text-xs text-muted">No comments yet.</li>}
+          {thread.map((c) => (
+            <li key={c.id} className="border border-ink/40 p-2 text-sm">
+              <div className="mb-1 flex items-center justify-between gap-2 font-mono text-xs text-muted">
+                <span><b className="text-ink">{c.who ?? "Someone"}</b> · {c.at.toISOString().slice(0, 16).replace("T", " ")}</span>
+                {!readOnly && (c.userId === me.id || (me as { role?: string }).role === "admin") && (
+                  <form action={deleteComment}><input type="hidden" name="id" value={c.id} /><button className="underline">delete</button></form>
+                )}
+              </div>
+              <p className="whitespace-pre-wrap">{c.body}</p>
+            </li>
+          ))}
+        </ul>
+        {!readOnly && (
+          <form action={addComment} className="mt-3 grid gap-2">
+            <input type="hidden" name="taskId" value={id} />
+            <textarea name="body" required rows={3} maxLength={5000} placeholder="Write a comment" className={`${field} py-2`} />
+            <div><button className="brut-btn">Comment</button></div>
+          </form>
+        )}
+      </section>
+
+      <section className="brut-card p-4">
+        <h2 className="mb-3 text-base font-bold">Blocked by ({blockers.length})</h2>
         <ul className="grid gap-2">
           {blockers.map((b) => (
             <li key={b.id} className="flex items-center gap-2">
-              <Link href={`/tasks/${b.id}`} className="flex min-h-12 flex-1 items-center border-2 border-ink px-3 font-bold">{b.title}</Link>
+              <Link href={`/tasks/${b.id}`} className="flex min-h-10 flex-1 items-center border-2 border-ink px-3 font-bold">{b.title}</Link>
               {!readOnly && (
                 <form action={removeBlocker}>
                   <input type="hidden" name="taskId" value={id} />
                   <input type="hidden" name="blockedById" value={b.id} />
-                  <button className="flex size-12 items-center justify-center border-2 border-ink" aria-label="Remove blocker"><X size={18} /></button>
+                  <button className="flex size-10 items-center justify-center border-2 border-ink" aria-label="Remove blocker"><X size={18} /></button>
                 </form>
               )}
             </li>
@@ -116,7 +167,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       </section>
 
       <section className="brut-card p-4">
-        <h2 className="mb-3 text-xl font-bold">Activity</h2>
+        <h2 className="mb-3 text-base font-bold">Activity</h2>
         <ul className="grid gap-2 font-mono text-sm">
           {log.map((l, i) => (
             <li key={i}>

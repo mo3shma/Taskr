@@ -8,7 +8,7 @@ type Opts = {
   projects: { id: string; name: string }[];
 };
 
-const sel = "min-h-12 border-2 border-ink bg-card px-3 text-base";
+const sel = "min-h-10 border-2 border-ink bg-card px-3 text-sm";
 
 export function FilterBar({
   f, opts, hidden = {}, extra,
@@ -64,7 +64,7 @@ export function FilterBar({
           {opts.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
       </label>
-      <label className="flex min-h-12 items-center gap-2 text-sm font-bold">
+      <label className="flex min-h-10 items-center gap-2 text-sm font-bold">
         <input type="checkbox" name="overdue" value="1" defaultChecked={f.overdueOnly} className="size-5" /> Overdue only
       </label>
       {extra}

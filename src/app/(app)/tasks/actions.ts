@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { activity, taskDependencies, tasks } from "@/db/schema";
+import { activity, comments, taskAssignees, taskDependencies, tasks } from "@/db/schema";
 import { requireEditor } from "@/lib/permissions";
 import { parseTaskForm, resolveProject, saveRelations, taskValues } from "./save";
 
@@ -47,17 +47,52 @@ export async function addSubtask(formData: FormData) {
   const user = await requireEditor();
   const parentId = z.uuid().parse(formData.get("parentId"));
   const title = z.string().trim().min(1).max(300).parse(formData.get("title"));
+  const assignee = z.string().min(1).max(100).optional().catch(undefined).parse(formData.get("assignee") || undefined);
+  const due = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().catch(undefined).parse(formData.get("due") || undefined);
   const [parent] = await db.select().from(tasks).where(eq(tasks.id, parentId));
   if (!parent) return;
   const [t] = await db
     .insert(tasks)
     .values({
       title, parentId, section: parent.section, projectId: parent.projectId,
-      createdBy: user.id, position: Date.now(),
+      dueEnd: due ?? null, createdBy: user.id, position: Date.now(),
     })
     .returning({ id: tasks.id });
+  if (assignee) await db.insert(taskAssignees).values({ taskId: t.id, userId: assignee, role: "assignee" }).onConflictDoNothing();
   await db.insert(activity).values({ taskId: t.id, userId: user.id, action: "created" });
+  await db.insert(activity).values({ taskId: parentId, userId: user.id, action: `added sub-task "${title.slice(0, 80)}"` });
   revalidatePath(`/tasks/${parentId}`);
+}
+
+export async function toggleSubtask(formData: FormData) {
+  const user = await requireEditor();
+  const id = z.uuid().parse(formData.get("id"));
+  const parentId = z.uuid().parse(formData.get("parentId"));
+  const [t] = await db.select({ status: tasks.status }).from(tasks).where(and(eq(tasks.id, id), eq(tasks.parentId, parentId)));
+  if (!t) return;
+  const done = t.status === "done";
+  await db.update(tasks).set({ status: done ? "not_started" : "done", completedAt: done ? null : new Date(), updatedAt: new Date() }).where(eq(tasks.id, id));
+  await db.insert(activity).values({ taskId: id, userId: user.id, action: done ? "reopened" : "marked done" });
+  revalidatePath(`/tasks/${parentId}`);
+}
+
+export async function addComment(formData: FormData) {
+  const user = await requireEditor();
+  const taskId = z.uuid().parse(formData.get("taskId"));
+  const body = z.string().trim().min(1).max(5000).parse(formData.get("body"));
+  await db.insert(comments).values({ taskId, userId: user.id, body });
+  await db.insert(activity).values({ taskId, userId: user.id, action: "commented" });
+  revalidatePath(`/tasks/${taskId}`);
+}
+
+export async function deleteComment(formData: FormData) {
+  const user = await requireEditor();
+  const id = z.uuid().parse(formData.get("id"));
+  const [c] = await db.select().from(comments).where(eq(comments.id, id));
+  if (!c) return;
+  if (c.userId !== user.id && (user as { role?: string }).role !== "admin") return;
+  await db.delete(comments).where(eq(comments.id, id));
+  revalidatePath(`/tasks/${c.taskId}`);
 }
 
 export async function addBlocker(formData: FormData) {

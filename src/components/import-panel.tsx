@@ -9,7 +9,7 @@ export function ImportPanel({ configured, run, remove }: { configured: boolean; 
   const [pending, start] = useTransition();
   return (
     <section className="brut-card grid gap-3 p-4">
-      <h2 className="text-xl font-bold">Import from Notion</h2>
+      <h2 className="text-lg font-bold">Import from Notion</h2>
       <p className="text-sm text-muted">
         Copies tasks, sub-tasks, projects, assignees and options from the Notion Tasks database. Safe to run again: tasks already imported are skipped.
         Teammates who have no account yet become placeholder members and get their tasks when they sign up with the same email. No emails are sent.

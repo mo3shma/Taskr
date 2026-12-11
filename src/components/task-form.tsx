@@ -19,7 +19,7 @@ export type TaskFormValues = {
   options?: string[];
 };
 
-const field = "min-h-12 w-full border-2 border-ink bg-card px-3 text-base disabled:opacity-70";
+const field = "min-h-10 w-full border-2 border-ink bg-card px-3 text-sm disabled:opacity-70";
 
 function Chips({
   name, items, selected, disabled,
@@ -62,11 +62,11 @@ export function TaskForm({
   const of = (kind: string) => options.filter((o) => o.kind === kind);
   const sel = values.options ?? [];
   return (
-    <form action={action} className="brut-card grid gap-6 p-4 md:p-6">
+    <form action={action} className="brut-card grid gap-4 p-4 md:p-4">
       {values.id && <input type="hidden" name="id" value={values.id} />}
       <label className="grid gap-1 text-sm font-bold">
         Task name
-        <input name="title" defaultValue={values.title ?? ""} required disabled={readOnly} className={`${field} text-xl font-bold`} autoFocus={!values.id} />
+        <input name="title" defaultValue={values.title ?? ""} required disabled={readOnly} className={`${field} text-lg font-bold`} autoFocus={!values.id} />
       </label>
       {!values.id && !readOnly && <AiFill options={options} />}
 

@@ -33,11 +33,11 @@ export function AuthForm({
   const social = (provider: Provider) =>
     authClient.signIn.social({ provider, callbackURL: "/board" });
 
-  const field = "min-h-12 w-full border-2 border-ink bg-card px-3 text-base";
+  const field = "min-h-10 w-full border-2 border-ink bg-card px-3 text-sm";
 
   return (
-    <div className="brut-card w-full max-w-md p-6">
-      <h1 className="text-3xl font-bold">{register ? "Create account" : "Sign in"}</h1>
+    <div className="brut-card w-full max-w-md p-4">
+      <h1 className="text-2xl font-bold">{register ? "Create account" : "Sign in"}</h1>
       <p className="mt-1 font-mono text-sm text-muted">
         {register ? "Use the email address you were invited with." : "Welcome back to Taskr."}
       </p>

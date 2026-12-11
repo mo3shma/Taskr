@@ -43,7 +43,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <h1 className="text-3xl font-bold">{first.toLocaleString("en", { month: "long", year: "numeric", timeZone: "UTC" })}</h1>
+        <h1 className="text-2xl font-bold">{first.toLocaleString("en", { month: "long", year: "numeric", timeZone: "UTC" })}</h1>
         <Link className="brut-btn" href={link(prev)}>Prev</Link>
         <Link className="brut-btn" href={link(new Date())}>Today</Link>
         <Link className="brut-btn" href={link(next)}>Next</Link>

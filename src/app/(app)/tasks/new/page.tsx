@@ -16,11 +16,11 @@ export default async function NewTaskPage({ searchParams }: { searchParams: Prom
     db.select({ id: projects.id, name: projects.name }).from(projects).orderBy(asc(projects.name)),
   ]);
   return (
-    <div className="grid max-w-3xl gap-6">
-      <Link href="/board" className="inline-flex min-h-12 items-center gap-2 font-bold">
+    <div className="grid max-w-3xl gap-4">
+      <Link href="/board" className="inline-flex min-h-10 items-center gap-2 font-bold">
         <ArrowLeft size={20} /> Back to board
       </Link>
-      <h1 className="text-3xl font-bold">New task</h1>
+      <h1 className="text-2xl font-bold">New task</h1>
       <TaskForm
         action={createTaskFull}
         values={{ section, title }}

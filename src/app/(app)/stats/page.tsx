@@ -9,7 +9,7 @@ function Bars({ title, data, color = "var(--blue)" }: { title: string; data: { l
   const max = Math.max(1, ...data.map((d) => d.value));
   return (
     <section className="brut-card p-4">
-      <h2 className="mb-3 text-xl font-bold">{title}</h2>
+      <h2 className="mb-3 text-lg font-bold">{title}</h2>
       <ul className="grid gap-2">
         {data.length === 0 && <li className="font-mono text-sm text-muted">No data.</li>}
         {data.map((d) => (
@@ -43,18 +43,18 @@ export default async function StatsPage() {
   const wmax = Math.max(1, ...wk.flatMap((w) => [w.created, w.completed]));
 
   return (
-    <div className="grid max-w-5xl gap-6">
-      <h1 className="text-3xl font-bold">Stats</h1>
+    <div className="grid max-w-5xl gap-4">
+      <h1 className="text-2xl font-bold">Stats</h1>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {([["Total", t.total, "var(--card)"], ["Open", t.open, "var(--blue)"], ["Done", t.done, "var(--green)"], ["Overdue", t.overdue, t.overdue ? "#ff5c5c" : "var(--card)"]] as const).map(([l, n, c]) => (
           <div key={l} className="brut-card p-3 text-[#111]" style={{ background: c }}>
-            <div className="text-3xl font-bold">{n}</div>
+            <div className="text-2xl font-bold">{n}</div>
             <div className="font-mono text-xs">{l}</div>
           </div>
         ))}
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2">
         <Bars
           title="Open tasks by section"
           data={BOARD_COLUMNS.map((c) => ({ label: c.label, value: sections.find((s) => s.k === c.value)?.open ?? 0, color: c.color }))}
@@ -65,7 +65,7 @@ export default async function StatsPage() {
       </div>
 
       <section className="brut-card p-4">
-        <h2 className="mb-3 text-xl font-bold">Created vs completed per week</h2>
+        <h2 className="mb-3 text-lg font-bold">Created vs completed per week</h2>
         <div className="flex h-40 items-end gap-3" role="img" aria-label="Weekly created and completed tasks">
           {wk.map((w) => (
             <div key={w.k} className="flex flex-1 flex-col items-center gap-1">

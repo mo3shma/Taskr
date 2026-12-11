@@ -13,11 +13,11 @@ export default async function AdminPage() {
     db.select().from(user).orderBy(user.createdAt),
     db.select().from(invites).orderBy(desc(invites.createdAt)),
   ]);
-  const field = "min-h-12 border-2 border-ink bg-card px-3";
+  const field = "min-h-10 border-2 border-ink bg-card px-3";
 
   return (
-    <div className="grid max-w-3xl gap-6">
-      <h1 className="text-3xl font-bold">Users and invites</h1>
+    <div className="grid max-w-3xl gap-4">
+      <h1 className="text-2xl font-bold">Users and invites</h1>
 
       <form action={createInvite} className="brut-card flex flex-wrap items-end gap-3 p-4">
         <label className="grid flex-1 gap-1 text-sm font-bold">
@@ -38,7 +38,7 @@ export default async function AdminPage() {
       <ImportPanel configured={!!process.env.NOTION_TOKEN} run={runNotionImport} remove={removeNotionImport} />
 
       <section className="brut-card p-4">
-        <h2 className="mb-3 text-xl font-bold">Members ({users.length})</h2>
+        <h2 className="mb-3 text-lg font-bold">Members ({users.length})</h2>
         <ul className="grid gap-2">
           {users.map((u) => (
             <li key={u.id} className="flex justify-between gap-3 border-b border-ink/30 pb-2 text-sm">
@@ -50,7 +50,7 @@ export default async function AdminPage() {
       </section>
 
       <section className="brut-card p-4">
-        <h2 className="mb-3 text-xl font-bold">Invites</h2>
+        <h2 className="mb-3 text-lg font-bold">Invites</h2>
         {pending.length === 0 && <p className="font-mono text-sm text-muted">No invites yet.</p>}
         <ul className="grid gap-2">
           {pending.map((i) => (

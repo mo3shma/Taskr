@@ -75,11 +75,11 @@ export default async function RoadmapPage({ searchParams }: { searchParams: Prom
   }
 
   return (
-    <div className="grid max-w-6xl gap-6">
+    <div className="grid max-w-6xl gap-4">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-3xl font-bold">Roadmap</h1>
+        <h1 className="text-2xl font-bold">Roadmap</h1>
         <Link className="brut-btn" href={q(year - 1, projectId)}>‹</Link>
-        <span className="font-mono text-xl font-bold">{year}</span>
+        <span className="font-mono text-lg font-bold">{year}</span>
         <Link className="brut-btn" href={q(year + 1, projectId)}>›</Link>
         <div className="flex flex-wrap gap-2">
           <Link href={q(year, null)} className={`border-2 border-ink px-2 py-1 text-sm font-bold ${!projectId ? "bg-yellow" : "bg-card"}`}>All projects</Link>

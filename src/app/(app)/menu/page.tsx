@@ -6,11 +6,11 @@ import { requireUser } from "@/lib/session";
 
 export default async function MenuPage() {
   const me = await requireUser();
-  const link = "brut-card flex min-h-14 items-center gap-3 px-4 font-bold";
+  const link = "brut-flat flex min-h-10 items-center gap-3 px-3 text-sm font-semibold hover:bg-accent hover:text-[#111]";
   return (
-    <div className="grid max-w-md gap-4">
+    <div className="grid max-w-sm gap-2">
       <div>
-        <h1 className="text-3xl font-bold">Menu</h1>
+        <h1 className="text-2xl font-bold">Menu</h1>
         <p className="font-mono text-sm text-muted">{me.name} · {(me as { role?: string }).role}</p>
       </div>
       <Link href="/calendar" className={link}><CalendarDays size={20} /> Calendar</Link>

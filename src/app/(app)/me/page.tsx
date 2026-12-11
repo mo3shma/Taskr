@@ -82,12 +82,12 @@ export default async function MyDashboard({ searchParams }: { searchParams: Prom
     if (sp.project) q.set("project", sp.project);
     return `/me?${q}`;
   };
-  const field = "min-h-12 border-2 border-ink bg-card px-3 text-base";
+  const field = "min-h-10 border-2 border-ink bg-card px-3 text-sm";
 
   return (
-    <div className="grid max-w-5xl gap-6">
+    <div className="grid max-w-5xl gap-4">
       <div>
-        <h1 className="text-3xl font-bold">My dashboard</h1>
+        <h1 className="text-2xl font-bold">My dashboard</h1>
         <p className="font-mono text-sm text-muted">{me.name}</p>
       </div>
 
@@ -99,7 +99,7 @@ export default async function MyDashboard({ searchParams }: { searchParams: Prom
           ["Overdue", counts.overdue, counts.overdue ? "#ff5c5c" : "var(--card)"],
         ].map(([label, n, c]) => (
           <div key={label as string} className="brut-card p-3 text-[#111]" style={{ background: c as string }}>
-            <div className="text-3xl font-bold">{n}</div>
+            <div className="text-2xl font-bold">{n}</div>
             <div className="font-mono text-xs">{label}</div>
           </div>
         ))}
@@ -109,7 +109,7 @@ export default async function MyDashboard({ searchParams }: { searchParams: Prom
         {TABS.map((t) => (
           <Link
             key={t.id} href={href(t.id)} aria-current={tab === t.id ? "page" : undefined}
-            className={`flex min-h-12 shrink-0 items-center border-2 border-ink px-3 font-bold ${tab === t.id ? "bg-accent text-[#111] shadow-[3px_3px_0_0_var(--ink)]" : "bg-card"}`}
+            className={`flex min-h-10 shrink-0 items-center border-2 border-ink px-3 font-bold ${tab === t.id ? "bg-accent text-[#111] shadow-[2px_2px_0_0_var(--ink)]" : "bg-card"}`}
           >
             {t.label} <span className="ml-2 font-mono text-xs">{counts[t.id]}</span>
           </Link>

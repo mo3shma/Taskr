@@ -12,7 +12,7 @@
   --blue: #7ab7ff;
   --green: #7be0a0;
   --orange: #ffa95c;
-  --shadow: 4px 4px 0 0 var(--ink);
+  --shadow: 2px 2px 0 0 var(--ink);
 }
 
 .dark {
@@ -20,7 +20,7 @@
   --card: #1a1a1a;
   --ink: #f2ede2;
   --muted: #a39d90;
-  --shadow: 4px 4px 0 0 var(--ink);
+  --shadow: 2px 2px 0 0 var(--ink);
 }
 
 @theme inline {
@@ -37,6 +37,8 @@
   --font-mono: var(--font-space-mono);
   --shadow-brut: var(--shadow);
 }
+
+html { font-size: 14px; }
 
 body {
   background: var(--bg);
@@ -55,17 +57,19 @@ body {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  min-height: 44px;
-  padding: 0 1rem;
-  font-weight: 700;
+  min-height: 36px;
+  padding: 0 0.85rem;
+  font-size: 0.875rem;
+  font-weight: 600;
   background: var(--accent);
   color: #111;
   border: 2px solid var(--ink);
-  box-shadow: 3px 3px 0 0 var(--ink);
+  box-shadow: 2px 2px 0 0 var(--ink);
   transition: transform 0.08s, box-shadow 0.08s;
 }
-.brut-btn:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 0 var(--ink); }
-.brut-btn:active { transform: translate(3px, 3px); box-shadow: 0 0 0 0 var(--ink); }
+.brut-btn:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 0 var(--ink); }
+.brut-btn:active { transform: translate(2px, 2px); box-shadow: 0 0 0 0 var(--ink); }
+.brut-flat { background: var(--card); border: 1.5px solid var(--ink); }
 
 :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
 
