@@ -78,7 +78,7 @@ export function AppShell({ children, isAdmin = false, unread = 0, boards = [], c
             {collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
           </button>
         </div>
-        {!collapsed && boards.length > 0 && <BoardSwitcher boards={boards} currentId={currentBoardId} />}
+        {!collapsed && boards.length > 0 && <BoardSwitcher boards={boards} currentId={currentBoardId} isAdmin={isAdmin} />}
         <nav className="flex flex-1 flex-col gap-0.5">
           {nav.map(({ href, label, icon: Icon }) => {
             const active = path.startsWith(href);
@@ -116,7 +116,7 @@ export function AppShell({ children, isAdmin = false, unread = 0, boards = [], c
       </aside>
 
       <main className="min-w-0 flex-1 p-4 pb-24 md:px-8 md:py-6 md:pb-10">
-        {boards.length > 0 && <div className="mb-3 md:hidden"><BoardSwitcher boards={boards} currentId={currentBoardId} /></div>}<div className="mx-auto w-full max-w-[1920px]"><Motion>{children}</Motion></div></main>
+        {boards.length > 0 && <div className="mb-3 md:hidden"><BoardSwitcher boards={boards} currentId={currentBoardId} isAdmin={isAdmin} /></div>}<div className="mx-auto w-full max-w-[1920px]"><Motion>{children}</Motion></div></main>
 
       <nav
         className="fixed inset-x-0 bottom-0 z-10 grid h-16 grid-cols-5 border-t border-ink bg-[var(--side)] pb-[env(safe-area-inset-bottom)] md:hidden"
