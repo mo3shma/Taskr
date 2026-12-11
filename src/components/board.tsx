@@ -100,7 +100,6 @@ function Column({
           <h2 className="truncate font-bold text-[#111]">{section.label}</h2>
         </div>
         <span className="flex items-center gap-2 text-sm text-[#111]">
-          {tasks.some((t) => t.overdue) && <span className="rounded bg-[#f4c7c3] px-1.5 text-xs font-medium text-[#5d1715]">{tasks.filter((t) => t.overdue).length} overdue</span>}
           <b>{tasks.length}</b>
         </span>
       </header>
