@@ -6,7 +6,7 @@ import { useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
 import { SignOut } from "./sign-out";
 import {
-  KanbanSquare, List, FolderKanban, Menu, UserRound, CalendarDays, BarChart3, Route, Users, PanelLeftClose, PanelLeftOpen, Sun, Moon,
+  KanbanSquare, List, FolderKanban, Menu, UserRound, CalendarDays, BarChart3, Sparkles, Route, Users, PanelLeftClose, PanelLeftOpen, Sun, Moon,
 } from "lucide-react";
 
 const nav = [
@@ -17,6 +17,7 @@ const nav = [
   { href: "/projects", label: "Projects", icon: FolderKanban },
   { href: "/roadmap", label: "Roadmap", icon: Route },
   { href: "/stats", label: "Stats", icon: BarChart3 },
+  { href: "/insights", label: "AI insights", icon: Sparkles },
 ];
 const mobileNav = [nav[0], nav[1], nav[2], nav[4]];
 

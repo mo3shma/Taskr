@@ -1,3 +1,4 @@
+import { AiFill } from "./ai-fill";
 import { PRIORITIES, SECTIONS, STATUSES, TASK_TYPES, TRIAGE, type Option } from "@/lib/tasks";
 
 type Person = { id: string; name: string };
@@ -67,6 +68,7 @@ export function TaskForm({
         Task name
         <input name="title" defaultValue={values.title ?? ""} required disabled={readOnly} className={`${field} text-xl font-bold`} autoFocus={!values.id} />
       </label>
+      {!values.id && !readOnly && <AiFill options={options} />}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="grid gap-1 text-sm font-bold">
