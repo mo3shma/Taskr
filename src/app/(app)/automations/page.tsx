@@ -52,13 +52,13 @@ export default async function AutomationsPage() {
             <DryRun id={a.id} tasks={recent} test={testAutomation} />
           </li>
         ))}
-        {list.length === 0 && <li className="brut-card p-4 text-sm">No automations yet. Install the starter set below, or create your own.</li>}
+        {list.length === 0 && <li className="brut-card p-4 text-sm">No automations yet. Restore the UAT rule below, or create your own.</li>}
       </ul>
 
       <section className="brut-card grid gap-2 p-4">
         <h2 className="text-lg font-bold">Starter set</h2>
         <p className="text-sm text-muted">Adds the missing ready-made automations: your Notion ones (ON) and extra helpful ones (OFF). Existing ones are not touched.</p>
-        <form action={installStarters}><button className="brut-btn">Install starters</button></form>
+        <form action={installStarters}><button className="brut-btn">Restore the UAT rule</button></form>
         <RunNow run={runScheduledNow} />
       </section>
 
