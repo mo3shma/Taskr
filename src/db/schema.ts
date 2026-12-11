@@ -5,10 +5,7 @@ import {
 import { sql } from "drizzle-orm";
 // ---------- Enums ----------
 export const roleEnum = pgEnum("role", ["admin", "member", "viewer"]);
-export const sectionEnum = pgEnum("section", [
-  "sprint_backlog", "product_backlog", "tech_issues", "uat",
-  "closed_weekly_meeting", "hold", "in_progress", "done",
-]);
+
 export const statusEnum = pgEnum("status", ["not_started", "in_progress", "done"]);
 export const priorityEnum = pgEnum("priority", ["low", "medium", "high"]);
 export const taskTypeEnum = pgEnum("task_type", ["default", "approval", "milestone"]);
@@ -85,6 +82,17 @@ export const boards = pgTable("boards", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+// Board sections (columns). `key` is what tasks.section stores; the name and colour are editable per board.
+export const boardSections = pgTable("board_sections", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  boardId: uuid("board_id").notNull().references(() => boards.id, { onDelete: "cascade" }),
+  key: text("key").notNull(),
+  name: text("name").notNull(),
+  color: text("color").notNull().default("#dcdad4"),
+  position: integer("position").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (t) => [uniqueIndex("board_sections_board_key").on(t.boardId, t.key)]);
+
 // ---------- Projects and tasks ----------
 export const projects = pgTable("projects", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -110,7 +118,7 @@ export const tasks = pgTable("tasks", {
   boardId: uuid("board_id").references(() => boards.id),
   title: text("title").notNull(),
   description: text("description"),
-  section: sectionEnum("section"),
+  section: text("section"),
   status: statusEnum("status").notNull().default("not_started"),
   priority: priorityEnum("priority").notNull().default("medium"),
   taskType: taskTypeEnum("task_type").notNull().default("default"),

@@ -5,17 +5,15 @@ import { revalidatePath } from "next/cache";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { tasks, activity, appSettings } from "@/db/schema";
+import { tasks, activity, appSettings, boardSections } from "@/db/schema";
+import { nextColor, sectionKeysForTask, slugify } from "@/lib/sections";
 import { emitChange } from "@/lib/automations/engine";
 import { snapshotTask } from "@/lib/automations/snapshot";
 import { requireEditor } from "@/lib/permissions";
 
-const section = z.enum([
-  "sprint_backlog", "product_backlog", "tech_issues", "uat",
-  "closed_weekly_meeting", "hold", "in_progress", "done",
-]);
+const section = z.string().min(1).max(60).regex(/^[a-z0-9_]+$/);
 
-export async function createTask(input: { title: string; section: z.infer<typeof section> | "none" }) {
+export async function createTask(input: { title: string; section: string }) {
   const user = await requireEditor();
   const data = z.object({ title: z.string().trim().min(1).max(300), section: section.or(z.literal("none")) }).parse(input);
   const [{ max }] = await db
@@ -33,10 +31,11 @@ export async function createTask(input: { title: string; section: z.infer<typeof
   return t.id;
 }
 
-export async function moveTask(input: { id: string; section: z.infer<typeof section> | "none"; position: number }) {
+export async function moveTask(input: { id: string; section: string; position: number }) {
   const user = await requireEditor();
   const d = z.object({ id: z.uuid(), section: section.or(z.literal("none")), position: z.number().finite() }).parse(input);
   const target = d.section === "none" ? null : d.section;
+  if (target && !(await sectionKeysForTask(d.id)).includes(target)) throw new Error("Unknown section for this board");
   const [before] = await db.select({ section: tasks.section }).from(tasks).where(eq(tasks.id, d.id));
   const snapBefore = await snapshotTask(d.id);
   await db
@@ -64,8 +63,9 @@ export async function moveTask(input: { id: string; section: z.infer<typeof sect
 /** Shared column order for the whole team. */
 export async function saveColumnOrder(order: string[]) {
   await requireEditor();
-  const valid = z.array(z.string().max(40)).max(20).parse(order).filter((v) => v === "none" || section.safeParse(v).success);
-  await db.insert(appSettings).values({ key: "board_order", value: JSON.stringify(valid) }).onConflictDoUpdate({ target: appSettings.key, set: { value: JSON.stringify(valid) } });
+  const valid = z.array(z.string().max(60)).max(60).parse(order).filter((v) => v === "none" || section.safeParse(v).success);
+  const key = `board_order:${await currentBoardId()}`;
+  await db.insert(appSettings).values({ key, value: JSON.stringify(valid) }).onConflictDoUpdate({ target: appSettings.key, set: { value: JSON.stringify(valid) } });
   revalidatePath("/board");
 }
 
@@ -82,4 +82,20 @@ export async function setTaskStatus(input: { id: string; status: "not_started" |
   const final = await snapshotTask(d.id);
   revalidatePath("/board");
   return { section: final?.section ?? null, status: final?.status ?? d.status };
+}
+
+/** Add a new section (column) to the current board. Anyone who can edit may add one. */
+export async function addSection(name: string): Promise<{ ok: boolean; key?: string; error?: string }> {
+  await requireEditor();
+  const n = z.string().trim().min(1).max(60).safeParse(name);
+  if (!n.success) return { ok: false, error: "Type a section name (up to 60 characters)." };
+  const boardId = await currentBoardId();
+  const existing = await db.select().from(boardSections).where(eq(boardSections.boardId, boardId));
+  const dup = existing.find((s) => s.name.trim().toLowerCase() === n.data.toLowerCase());
+  if (dup) return { ok: true, key: dup.key };
+  let key = slugify(n.data);
+  if (existing.some((s) => s.key === key)) key = `${key}_${existing.length + 1}`;
+  await db.insert(boardSections).values({ boardId, key, name: n.data, color: nextColor(existing.length), position: existing.length });
+  revalidatePath("/", "layout");
+  return { ok: true, key };
 }

@@ -4,7 +4,8 @@ import { FilterBar } from "@/components/filter-bar";
 import { currentBoardId } from "@/lib/boards";
 import { filterOptions, parseFilters, type RawParams } from "@/lib/filters";
 import { SORTS, isOverdue, listTasks } from "@/lib/task-queries";
-import { BOARD_COLUMNS } from "@/lib/tasks";
+import { withNone } from "@/lib/tasks";
+import { getSections } from "@/lib/sections";
 import { requireUser } from "@/lib/session";
 
 const PAGE_SIZE = 50;
@@ -20,6 +21,7 @@ export default async function ListPage({ searchParams }: { searchParams: Promise
   const group = one(sp.group) === "project" ? "project" : one(sp.group) === "section" ? "section" : "";
   const page = Math.max(1, parseInt(one(sp.page) ?? "1", 10) || 1);
 
+  const columns = withNone(await getSections(boardId));
   const [opts, { rows, total }] = await Promise.all([
     filterOptions(boardId),
     listTasks(f, { sort, group, page, pageSize: PAGE_SIZE }),
@@ -35,12 +37,13 @@ export default async function ListPage({ searchParams }: { searchParams: Promise
 
   const groupOf = (r: (typeof rows)[number]) =>
     group === "project" ? (r.project ?? "No project")
-    : group === "section" ? (BOARD_COLUMNS.find((c) => c.value === (r.section ?? "none"))?.label ?? "")
+    : group === "section" ? (columns.find((c) => c.value === (r.section ?? "none"))?.label ?? "")
     : null;
   return (
     <div>
       <h1 className="mb-4 text-2xl font-bold">All tasks <span className="font-mono text-sm text-muted">{total}</span></h1>
       <FilterBar
+        sections={columns.slice(1)}
         f={f}
         opts={opts}
         extra={
@@ -80,7 +83,7 @@ export default async function ListPage({ searchParams }: { searchParams: Promise
             )}
             {rows.map((r, i) => {
               const over = isOverdue(r);
-              const col = BOARD_COLUMNS.find((c) => c.value === (r.section ?? "none"));
+              const col = columns.find((c) => c.value === (r.section ?? "none"));
               const g = groupOf(r);
               const header = g !== null && (i === 0 || g !== groupOf(rows[i - 1]));
               return (

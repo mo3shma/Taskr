@@ -4,7 +4,8 @@ import { aiEnabled } from "@/lib/ai";
 import { AiPanel } from "@/components/ai-panel";
 import { C, Donut, HeatStrip, Kpi, Legend, StackBars, Trend } from "@/components/charts";
 import { loadInsights } from "@/lib/insights-data";
-import { BOARD_COLUMNS } from "@/lib/tasks";
+import { withNone } from "@/lib/tasks";
+import { getSections } from "@/lib/sections";
 import { loadAiRead } from "@/lib/ai-cache";
 import { currentBoardId } from "@/lib/boards";
 import { aiRead, askQuestion } from "./actions";
@@ -12,11 +13,12 @@ import { aiRead, askQuestion } from "./actions";
 export default async function InsightsPage() {
   await requireUser();
   const boardId = await currentBoardId();
+  const columns = withNone(await getSections(boardId));
   const [d, cached] = await Promise.all([loadInsights(boardId), loadAiRead(boardId)]);
   const k = d.kpi;
   const total = k.open + k.done;
   const rate = total ? Math.round((k.done / total) * 100) : 0;
-  const sections = BOARD_COLUMNS.map((c) => ({ label: c.label, value: d.sections.find((s) => s.k === c.value)?.open ?? 0, color: c.color })).filter((s) => s.value > 0);
+  const sections = columns.map((c) => ({ label: c.label, value: d.sections.find((s) => s.k === c.value)?.open ?? 0, color: c.color })).filter((s) => s.value > 0);
   const aging = ["1-7 days", "8-14 days", "15-30 days", "30+ days"].map((label) => ({ label, n: d.aging.find((a) => a.k === label)?.n ?? 0 }));
   const net = k.done30 - k.created30;
 

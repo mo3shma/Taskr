@@ -6,7 +6,7 @@ import { requireEditor } from "@/lib/permissions";
 import { aiEnabled, aiJson, aiText } from "@/lib/ai";
 import { workspaceSnapshot } from "@/lib/ai-context";
 import { currentBoardId } from "@/lib/boards";
-import { SECTIONS } from "@/lib/tasks";
+import { getSections } from "@/lib/sections";
 import { buildAiRead, saveAiRead } from "@/lib/ai-cache";
 
 const SYS = `You are the analyst inside a team task tracker. Use ONLY the JSON data you are given; never invent tasks, people or numbers. Be concise and concrete, name people and tasks, use short markdown with bullet points. If data is thin, say so.`;
@@ -56,7 +56,7 @@ export async function suggestTaskFields(title: string, description: string, opti
       `You classify tasks for a team tracker. Reply ONLY with JSON {"section":string|null,"priority":"low"|"medium"|"high","labels":string[],"regions":string[],"weight":string|null,"tags":string[]}. Choose only from the allowed values; use empty/null when unsure.`,
       JSON.stringify({
         title: t.data, description: description.slice(0, 2000),
-        allowed: { section: SECTIONS.map((x) => x.value), labels: optionNames.label ?? [], regions: optionNames.region ?? [], weight: optionNames.weight ?? [], tags: optionNames.tag ?? [] },
+        allowed: { section: (await getSections(await currentBoardId())).map((x) => x.value), labels: optionNames.label ?? [], regions: optionNames.region ?? [], weight: optionNames.weight ?? [], tags: optionNames.tag ?? [] },
       }),
     );
     return { ok: true, s };

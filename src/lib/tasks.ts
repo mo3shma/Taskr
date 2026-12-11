@@ -1,4 +1,5 @@
-export const SECTIONS = [
+/** Starter sections for a new board. Real sections live in the board_sections table. */
+export const DEFAULT_SECTIONS = [
   { value: "sprint_backlog", label: "Sprint Backlog", color: "#f3c9a5" },
   { value: "product_backlog", label: "Product Backlog", color: "#bcd6ea" },
   { value: "tech_issues", label: "Tech Issues", color: "#eebfd3" },
@@ -9,10 +10,11 @@ export const SECTIONS = [
   { value: "done", label: "Done", color: "#b5e0da" },
 ] as const;
 
-export type Section = (typeof SECTIONS)[number]["value"];
+export type Section = string;
+export type ColumnDef = { value: string; label: string; color: string };
 export const NO_SECTION = { value: "none", label: "No section", color: "#dcdad4" } as const;
-export type BoardSection = Section | "none";
-export const BOARD_COLUMNS = [NO_SECTION, ...SECTIONS] as const;
+export type BoardSection = string;
+export const withNone = (sections: ColumnDef[]): ColumnDef[] => [NO_SECTION, ...sections];
 export const STATUSES = [
   { value: "not_started", label: "Not started" },
   { value: "in_progress", label: "In progress" },

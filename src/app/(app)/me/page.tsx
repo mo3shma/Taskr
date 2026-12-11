@@ -4,7 +4,8 @@ import { asc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { projects, taskAssignees, taskOptionLinks, taskOptions, tasks, user } from "@/db/schema";
 import { requireUser } from "@/lib/session";
-import { BOARD_COLUMNS } from "@/lib/tasks";
+import { withNone } from "@/lib/tasks";
+import { getAllSections } from "@/lib/sections";
 
 type SP = { tab?: string; status?: string; dept?: string; project?: string };
 
@@ -22,6 +23,7 @@ export default async function MyDashboard({ searchParams }: { searchParams: Prom
   const tab = TABS.some((t) => t.id === sp.tab) ? sp.tab! : "assigned";
   const status = sp.status === "done" || sp.status === "all" ? sp.status : "open";
 
+  const columns = withNone(await getAllSections());
   const rows = await db
     .select({
       id: tasks.id,
@@ -151,7 +153,7 @@ export default async function MyDashboard({ searchParams }: { searchParams: Prom
         {shown.length === 0 && <li className="brut-card p-4 font-mono text-sm text-muted">Nothing here.</li>}
         {shown.map((r) => {
           const over = isOverdue(r);
-          const col = BOARD_COLUMNS.find((c) => c.value === (r.section ?? "none"));
+          const col = columns.find((c) => c.value === (r.section ?? "none"));
           return (
             <li key={r.id}>
               <Link

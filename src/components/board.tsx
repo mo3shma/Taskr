@@ -10,16 +10,15 @@ import {
 import { SortableContext, arrayMove, horizontalListSortingStrategy, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Check, GripVertical, Maximize2, Plus } from "lucide-react";
-import { BOARD_COLUMNS, type BoardSection, type BoardTask } from "@/lib/tasks";
-import { createTask, moveTask, saveColumnOrder, setTaskStatus } from "@/app/(app)/board/actions";
+import { type BoardSection, type BoardTask, type ColumnDef } from "@/lib/tasks";
+import { addSection, createTask, moveTask, saveColumnOrder, setTaskStatus } from "@/app/(app)/board/actions";
 
-function Card({ task, onStatus }: { task: BoardTask; onStatus: (id: string, status: BoardTask["status"]) => void }) {
+function Card({ task, color, onStatus }: { task: BoardTask; color: string; onStatus: (id: string, status: BoardTask["status"]) => void }) {
   const router = useRouter();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: task.id,
     data: { type: "card", section: task.section },
   });
-  const color = BOARD_COLUMNS.find((s) => s.value === task.section)?.color ?? "var(--ink)";
   return (
     <div
       ref={setNodeRef}
@@ -77,7 +76,7 @@ function Card({ task, onStatus }: { task: BoardTask; onStatus: (id: string, stat
 function Column({
   section, tasks, canEdit, onAdd, onStatus, className,
 }: {
-  section: (typeof BOARD_COLUMNS)[number]; tasks: BoardTask[]; canEdit: boolean;
+  section: ColumnDef; tasks: BoardTask[]; canEdit: boolean;
   onAdd: (s: BoardSection, title: string) => void; onStatus: (id: string, status: BoardTask["status"]) => void; className?: string;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: `col:${section.value}`, data: { section: section.value } });
@@ -143,7 +142,7 @@ function Column({
         ))}
       <div ref={setNodeRef} className={`flex min-h-24 flex-1 flex-col gap-3 p-1 ${isOver ? "outline-2 outline-dashed outline-ink" : ""}`}>
         <SortableContext items={tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
-          {tasks.map((t) => <Card key={t.id} task={t} onStatus={onStatus} />)}
+          {tasks.map((t) => <Card key={t.id} task={t} color={section.color} onStatus={onStatus} />)}
         </SortableContext>
       </div>
     </section>
@@ -151,12 +150,15 @@ function Column({
 }
 
 export function Board({
-  initial, canEdit, meId, people, labels, columnOrder,
-}: { initial: BoardTask[]; canEdit: boolean; meId: string; people: { id: string; name: string }[]; labels: string[]; columnOrder: string[] }) {
+  initial, canEdit: canEditProp, meId, people, labels, columnOrder, columns, readOnly = false,
+}: { initial: BoardTask[]; canEdit: boolean; meId: string; people: { id: string; name: string }[]; labels: string[]; columnOrder: string[]; columns: ColumnDef[]; readOnly?: boolean }) {
+  const canEdit = canEditProp && !readOnly;
+  const router = useRouter();
+  const [newSection, setNewSection] = useState<string | null>(null);
   const [tasks, setTasks] = useState(initial);
   const [prev, setPrev] = useState(initial);
   const [active, setActive] = useState<BoardTask | null>(null);
-  const [tab, setTab] = useState<BoardSection>("sprint_backlog");
+  const [tab, setTab] = useState<BoardSection>(columns.find((c) => c.value !== "none")?.value ?? "none");
   const [toast, setToast] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
   // On desktop the board is ONE scroll area that fills the rest of the screen to the bottom edge: one vertical and one
@@ -181,11 +183,12 @@ export function Board({
   const [q, setQ] = useState("");
   const [, start] = useTransition();
   const [order, setOrder] = useState<string[]>(() => {
-    const known = BOARD_COLUMNS.map((c) => c.value as string);
+    const known = columns.map((c) => c.value);
     const saved = columnOrder.filter((v) => known.includes(v));
     return [...saved, ...known.filter((v) => !saved.includes(v))];
   });
-  const cols = order.map((v) => BOARD_COLUMNS.find((c) => c.value === v)!).filter(Boolean);
+  const cols = [...order.filter((v) => columns.some((c) => c.value === v)), ...columns.map((c) => c.value).filter((v) => !order.includes(v))]
+    .map((v) => columns.find((c) => c.value === v)!);
   const collision: CollisionDetection = (args) =>
     args.active.data.current?.type === "column"
       ? closestCenter({ ...args, droppableContainers: args.droppableContainers.filter((c) => String(c.id).startsWith("sec:")) })
@@ -213,7 +216,7 @@ export function Board({
 
   function onStatus(id: string, status: BoardTask["status"]) {
     const oldSection = tasks.find((t) => t.id === id)?.section ?? null;
-    const secLabel = (v: string | null) => BOARD_COLUMNS.find((c) => c.value === (v ?? "none"))?.label ?? "No section";
+    const secLabel = (v: string | null) => columns.find((c) => c.value === (v ?? "none"))?.label ?? "No section";
     setTasks((ts) => ts.map((t) => (t.id === id ? { ...t, status } : t)));
     start(async () => {
       try {
@@ -238,10 +241,11 @@ export function Board({
     setActive(null);
     if (!canEdit || !e.over) return;
     if (e.active.data.current?.type === "column") {
-      const from = order.indexOf(String(e.active.id).slice(4));
-      const to = order.indexOf(String(e.over.id).slice(4));
+      const curOrder = cols.map((c) => c.value);
+      const from = curOrder.indexOf(String(e.active.id).slice(4));
+      const to = curOrder.indexOf(String(e.over.id).slice(4));
       if (from < 0 || to < 0 || from === to) return;
-      const next = arrayMove(order, from, to);
+      const next = arrayMove(curOrder, from, to);
       setOrder(next);
       start(async () => { await saveColumnOrder(next); });
       return;
@@ -322,7 +326,7 @@ export function Board({
         <select
           aria-label="Section" value={tab} onChange={(e) => setTab(e.target.value as typeof tab)}
           className="min-h-10 w-full border-2 border-ink bg-card px-3 text-sm font-semibold"
-          style={{ borderLeftWidth: 8, borderLeftColor: BOARD_COLUMNS.find((c) => c.value === tab)?.color }}
+          style={{ borderLeftWidth: 8, borderLeftColor: columns.find((c) => c.value === tab)?.color }}
         >
           {cols.map((s) => <option key={s.value} value={s.value}>{s.label} ({shown(s.value).length})</option>)}
         </select>
@@ -330,7 +334,7 @@ export function Board({
 
       {toast && <div role="status" className="fixed bottom-4 left-1/2 z-50 max-w-[90vw] -translate-x-1/2 rounded-lg bg-[#111] px-4 py-2 text-sm text-white shadow-lg">{toast}</div>}
       <DndContext sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragEnd={onDragEnd}>
-        <SortableContext items={order.map((v) => `sec:${v}`)} strategy={horizontalListSortingStrategy}>
+        <SortableContext items={cols.map((c) => `sec:${c.value}`)} strategy={horizontalListSortingStrategy}>
         <div ref={scrollRef} className="flex gap-4 md:overflow-auto">
           {cols.map((s) => (
             <Column
@@ -338,6 +342,31 @@ export function Board({
               className={tab === s.value ? "w-full md:min-w-[17rem] md:flex-1" : "hidden md:flex md:min-w-[17rem] md:flex-1"}
             />
           ))}
+          {canEdit && (
+            <div className="hidden w-60 shrink-0 md:block">
+              {newSection === null ? (
+                <button type="button" onClick={() => setNewSection("")} className="flex min-h-9 w-full items-center gap-1 rounded-md border border-dashed border-ink/40 px-3 text-sm font-medium text-muted hover:bg-accent">
+                  + Add section
+                </button>
+              ) : (
+                <form
+                  className="grid gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const name = newSection.trim();
+                    if (!name) return setNewSection(null);
+                    start(async () => {
+                      const r = await addSection(name);
+                      if (r.ok) { setNewSection(null); router.refresh(); } else setToast(r.error ?? "Could not add the section");
+                    });
+                  }}
+                >
+                  <input autoFocus value={newSection} onChange={(e) => setNewSection(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setNewSection(null)} maxLength={60} placeholder="Section name" className="min-h-9 w-full rounded-md border border-ink bg-card px-2 text-sm" />
+                  <div className="flex gap-2"><button className="brut-btn !min-h-8 !px-3 !py-0 text-sm">Add</button><button type="button" onClick={() => setNewSection(null)} className="px-2 text-sm text-muted">Cancel</button></div>
+                </form>
+              )}
+            </div>
+          )}
         </div>
         </SortableContext>
         <DragOverlay>

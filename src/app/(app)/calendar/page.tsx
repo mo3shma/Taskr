@@ -3,7 +3,8 @@ import { FilterBar } from "@/components/filter-bar";
 import { currentBoardId } from "@/lib/boards";
 import { filterOptions, parseFilters, type RawParams } from "@/lib/filters";
 import { isOverdue, tasksInRange } from "@/lib/task-queries";
-import { BOARD_COLUMNS } from "@/lib/tasks";
+import { withNone } from "@/lib/tasks";
+import { getSections } from "@/lib/sections";
 import { requireUser } from "@/lib/session";
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -24,6 +25,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const days = Math.round((next.getTime() - first.getTime()) / 86400000);
   const cells = Math.ceil((startPad + days) / 7) * 7;
 
+  const columns = withNone(await getSections(boardId));
   const [opts, rows] = await Promise.all([
     filterOptions(boardId),
     tasksInRange(by, iso(first), iso(next), { ...f, status: sp.status ? f.status : "all" }),
@@ -52,7 +54,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
         <Link className={`brut-btn ${by === "due" ? "" : "!bg-card"}`} href={link(first, "due")}>By due date</Link>
         <Link className={`brut-btn ${by === "created" ? "" : "!bg-card"}`} href={link(first, "created")}>By created date</Link>
       </div>
-      <FilterBar f={f} opts={opts} hidden={{ m, by }} />
+      <FilterBar f={f} opts={opts} sections={columns.slice(1)} hidden={{ m, by }} />
 
       <div className="grid grid-cols-7 border-2 border-ink bg-card text-xs">
         {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
@@ -68,7 +70,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
               {inMonth && <div className="font-mono text-muted">{dayNum}</div>}
               <ul className="grid gap-1">
                 {items.slice(0, 4).map((r) => {
-                  const col = BOARD_COLUMNS.find((c) => c.value === (r.section ?? "none"));
+                  const col = columns.find((c) => c.value === (r.section ?? "none"));
                   const over = isOverdue(r);
                   return (
                     <li key={r.id}>

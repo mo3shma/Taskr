@@ -9,7 +9,7 @@ import {
 import { aiEnabled, aiJson, aiText } from "@/lib/ai";
 import { workspaceSnapshot } from "@/lib/ai-context";
 import { latestBoardId } from "@/lib/boards";
-import { SECTIONS } from "@/lib/tasks";
+import { sectionKeysForTask } from "@/lib/sections";
 import { snapshotMany, snapshotTask, today, type Snap } from "./snapshot";
 import type { Action, Conditions, FieldKey, Rule, Trigger } from "./types";
 import { OPTION_FIELDS, PEOPLE_FIELDS, SCALAR_FIELDS } from "./types";
@@ -242,7 +242,7 @@ async function execAction(act: Action, t: Snap | null, c: { auto: Auto; dry: boo
     }
     case "move_section": {
       const task = need();
-      if (!SECTIONS.some((s) => s.value === act.value) && act.value !== "none") throw new Error(`Unknown section ${act.value}`);
+      if (act.value !== "none" && !(await sectionKeysForTask(task.id)).includes(act.value)) throw new Error(`Unknown section ${act.value}`);
       const patch: Record<string, unknown> = { section: act.value === "none" ? null : act.value };
       if (act.value === "done") patch.status = "done";
       const snap = await applyPatch(task, patch, auto, dry, event);
@@ -354,10 +354,10 @@ async function execAction(act: Action, t: Snap | null, c: { auto: Auto; dry: boo
       const by = (k: string) => opts.filter((o) => o.kind === k).map((o) => o.name);
       const s = await aiJson<{ section?: string | null; priority?: string; labels?: string[]; regions?: string[]; weight?: string | null; tags?: string[] }>(
         `You classify tasks. Reply ONLY JSON {"section":string|null,"priority":"low"|"medium"|"high","labels":string[],"regions":string[],"weight":string|null,"tags":string[]}. Use only allowed values.`,
-        JSON.stringify({ title: task.title, description: (task.description ?? "").slice(0, 2000), allowed: { section: SECTIONS.map((x) => x.value), labels: by("label"), regions: by("region"), weight: by("weight"), tags: by("tag") } }),
+        JSON.stringify({ title: task.title, description: (task.description ?? "").slice(0, 2000), allowed: { section: await sectionKeysForTask(task.id), labels: by("label"), regions: by("region"), weight: by("weight"), tags: by("tag") } }),
       );
       const patch: Record<string, unknown> = {};
-      if (!task.section && s.section && SECTIONS.some((x) => x.value === s.section)) patch.section = s.section;
+      if (!task.section && s.section && (await sectionKeysForTask(task.id)).includes(s.section)) patch.section = s.section;
       if (s.priority && ["low", "medium", "high"].includes(s.priority) && task.priority === "medium") patch.priority = s.priority;
       let cur = task;
       if (Object.keys(patch).length) cur = await applyPatch(task, patch, auto, false, event);

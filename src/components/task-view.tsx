@@ -9,6 +9,7 @@ import {
 import { CommentBody } from "@/components/comment-body";
 import { CommentComposer } from "@/components/comment-composer";
 import { TaskForm } from "@/components/task-form";
+import { getSections } from "@/lib/sections";
 import { requireUser } from "@/lib/session";
 import { addBlocker, addLink, deleteLink, addSubtask, deleteComment, deleteTask, removeBlocker, toggleSubtask, updateTask } from "@/app/(app)/tasks/actions";
 
@@ -84,6 +85,7 @@ export async function TaskView({ id, inModal = false }: { id: string; inModal?: 
       )}
 
       <TaskForm
+        sections={await getSections(task.boardId!)}
         action={updateTask}
         readOnly={readOnly}
         people={people}

@@ -5,7 +5,7 @@ import { AiFill } from "./ai-fill";
 import { AutoSaveForm } from "./autosave-form";
 import { MultiSelect } from "./multi-select";
 import { PillSelect, TitleInput } from "./task-inputs";
-import { PRIORITIES, SECTIONS, STATUSES, TASK_TYPES, TRIAGE, type Option } from "@/lib/tasks";
+import { PRIORITIES, STATUSES, TASK_TYPES, TRIAGE, type Option } from "@/lib/tasks";
 
 type Person = { id: string; name: string };
 export type TaskFormValues = {
@@ -40,11 +40,12 @@ function Row({ icon: Icon, label, children }: { icon: React.ComponentType<{ size
 }
 
 export function TaskForm({
-  action, values = {}, people, options, projects, readOnly = false, children, submitLabel = "Save",
+  action, values = {}, people, options, projects, sections, readOnly = false, children, submitLabel = "Save",
 }: {
   action: (fd: FormData) => void | Promise<void | { changed?: boolean }>;
   values?: TaskFormValues;
   people: Person[];
+  sections: { value: string; label: string; color: string }[];
   options: Option[];
   projects: { id: string; name: string }[];
   readOnly?: boolean;
@@ -55,7 +56,7 @@ export function TaskForm({
   const sel = values.options ?? [];
   const pick = (selected: string[]) => people.filter((p) => !p.name.startsWith("Unknown") || selected.includes(p.id));
   const isNew = !values.id;
-  const sectionOpts = [{ value: "", label: "No section", color: "var(--accent)" }, ...SECTIONS.map((s) => ({ value: s.value, label: s.label, color: s.color }))];
+  const sectionOpts = [{ value: "", label: "No section", color: "var(--accent)" }, ...sections.map((s) => ({ value: s.value, label: s.label, color: s.color }))];
   const statusColor: Record<string, string> = { not_started: "var(--accent)", in_progress: "#bcd6ea", done: "#bfe3c8" };
   const prioColor: Record<string, string> = { low: "var(--accent)", medium: "#efe0a0", high: "#f3c9a5" };
   const dateCtl = `${ctl} !w-auto`;
