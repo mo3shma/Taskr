@@ -1,11 +1,12 @@
 "use server";
 
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { eq } from "drizzle-orm";
-import { invites, user } from "@/db/schema";
+import { invites, passwordResets, user } from "@/db/schema";
+import { isAllowedEmail, setAllowedDomains } from "@/lib/domains";
 import { requireAdmin } from "@/lib/session";
 
 const schema = z.object({
@@ -17,6 +18,7 @@ export async function createInvite(formData: FormData) {
   const admin = await requireAdmin();
   const parsed = schema.safeParse({ email: formData.get("email"), role: formData.get("role") });
   if (!parsed.success) return;
+  if (!(await isAllowedEmail(parsed.data.email))) return;
   await db.insert(invites).values({
     token: randomBytes(24).toString("hex"),
     email: parsed.data.email.toLowerCase(),
@@ -78,4 +80,27 @@ export async function mergePlaceholderInto(formData: FormData) {
   const { mergePlaceholder } = await import("@/lib/merge-user");
   await mergePlaceholder(from, to);
   revalidatePath("/", "layout");
+}
+
+/** Admin: make a one-time password reset link (valid 24 hours) to hand to a team member. */
+export async function createResetLink(userId: string): Promise<{ ok: boolean; path?: string; error?: string }> {
+  const admin = await requireAdmin();
+  const [u] = await db.select().from(user).where(eq(user.id, userId));
+  if (!u || u.id.startsWith("ph_")) return { ok: false, error: "That person has no account yet." };
+  const token = randomBytes(24).toString("hex");
+  await db.insert(passwordResets).values({
+    tokenHash: createHash("sha256").update(token).digest("hex"),
+    userId: u.id,
+    createdBy: admin.id,
+    expiresAt: new Date(Date.now() + 24 * 3600 * 1000),
+  });
+  return { ok: true, path: `/reset/${token}` };
+}
+
+/** Admin: set which work-email domains may sign up (comma separated). */
+export async function saveAllowedDomains(formData: FormData) {
+  await requireAdmin();
+  const list = String(formData.get("domains") ?? "").split(/[,\s]+/).map((d) => d.trim().toLowerCase().replace(/^@/, "")).filter((d) => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(d));
+  await setAllowedDomains(list);
+  revalidatePath("/admin");
 }

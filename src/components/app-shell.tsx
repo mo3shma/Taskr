@@ -8,7 +8,7 @@ import { SignOut } from "./sign-out";
 import { BoardSwitcher, type BoardOpt } from "./board-switcher";
 import { Motion } from "./motion";
 import {
-  KanbanSquare, List, FolderKanban, Menu, UserRound, CalendarDays, BarChart3, Sparkles, Route, Users, PanelLeftClose, PanelLeftOpen, Sun, Moon, Bell, Zap,
+  KanbanSquare, List, FolderKanban, Menu, UserRound, CalendarDays, BarChart3, Sparkles, Route, Users, PanelLeftClose, PanelLeftOpen, Sun, Moon, Bell, Zap, UserCog,
 } from "lucide-react";
 
 const nav = [
@@ -111,6 +111,9 @@ export function AppShell({ children, isAdmin = false, unread = 0, boards = [], c
             <Users size={20} />{!collapsed && <span>Users</span>}
           </Link>
         )}
+        <Link href="/profile" title="My profile" aria-label="My profile" className="flex min-h-8 items-center gap-2.5 rounded-md px-2 text-sm font-medium text-muted hover:bg-accent">
+          <UserCog size={20} />{!collapsed && <span>My profile</span>}
+        </Link>
         <ThemeToggle collapsed={collapsed} />
         <SignOut collapsed={collapsed} />
       </aside>

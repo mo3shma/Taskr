@@ -113,6 +113,13 @@
       "when": 1796971000000,
       "tag": "0015_board_sections",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796972000000,
+      "tag": "0016_password_resets",
+      "breakpoints": true
     }
   ]
 }
