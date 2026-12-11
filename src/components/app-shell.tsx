@@ -5,10 +5,11 @@ import { usePathname } from "next/navigation";
 import { useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
 import {
-  KanbanSquare, List, FolderKanban, Menu, PanelLeftClose, PanelLeftOpen, Sun, Moon,
+  KanbanSquare, List, FolderKanban, Menu, UserRound, PanelLeftClose, PanelLeftOpen, Sun, Moon,
 } from "lucide-react";
 
 const nav = [
+  { href: "/me", label: "My tasks", icon: UserRound },
   { href: "/board", label: "Board", icon: KanbanSquare },
   { href: "/list", label: "List", icon: List },
   { href: "/projects", label: "Projects", icon: FolderKanban },
@@ -93,7 +94,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <main className="min-w-0 flex-1 p-4 pb-24 md:p-8 md:pb-8">{children}</main>
 
       <nav
-        className="fixed inset-x-0 bottom-0 z-10 grid h-16 grid-cols-4 border-t-2 border-ink bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-10 grid h-16 grid-cols-5 border-t-2 border-ink bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
         aria-label="Primary"
       >
         {[...nav, { href: "/menu", label: "Menu", icon: Menu }].map(({ href, label, icon: Icon }) => {

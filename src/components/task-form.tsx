@@ -5,7 +5,7 @@ export type TaskFormValues = {
   id?: string;
   title?: string;
   description?: string | null;
-  section?: string;
+  section?: string | null;
   status?: string;
   priority?: string;
   taskType?: string;
@@ -71,7 +71,8 @@ export function TaskForm({
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="grid gap-1 text-sm font-bold">
           Section
-          <select name="section" defaultValue={values.section ?? "product_backlog"} disabled={readOnly} className={field}>
+          <select name="section" defaultValue={values.section === undefined ? "product_backlog" : (values.section ?? "")} disabled={readOnly} className={field}>
+            <option value="">No section</option>
             {SECTIONS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
           </select>
         </label>

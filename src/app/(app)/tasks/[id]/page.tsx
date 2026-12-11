@@ -49,7 +49,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       <Link href="/board" className="inline-flex min-h-12 items-center gap-2 font-bold">
         <ArrowLeft size={20} /> Back to board
       </Link>
-      <p className="font-mono text-sm text-muted">{section?.label}</p>
+      <p className="font-mono text-sm text-muted">{section?.label ?? "No section"}</p>
 
       <TaskForm
         action={updateTask}
