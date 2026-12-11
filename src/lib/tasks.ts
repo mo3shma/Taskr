@@ -1,16 +1,16 @@
 export const SECTIONS = [
-  { value: "sprint_backlog", label: "Sprint Backlog", color: "#ffa95c" },
-  { value: "product_backlog", label: "Product Backlog", color: "#7ab7ff" },
-  { value: "tech_issues", label: "Tech Issues", color: "#ff8fb1" },
-  { value: "uat", label: "UAT", color: "#c8a27a" },
-  { value: "closed_weekly_meeting", label: "Closed - Weekly Meeting Only", color: "#c9a7ff" },
-  { value: "hold", label: "Hold", color: "#ffe066" },
-  { value: "in_progress", label: "In Progress", color: "#7be0a0" },
-  { value: "done", label: "Done", color: "#5ed6c7" },
+  { value: "sprint_backlog", label: "Sprint Backlog", color: "#f3c9a5" },
+  { value: "product_backlog", label: "Product Backlog", color: "#bcd6ea" },
+  { value: "tech_issues", label: "Tech Issues", color: "#eebfd3" },
+  { value: "uat", label: "UAT", color: "#d9c3a6" },
+  { value: "closed_weekly_meeting", label: "Closed - Weekly Meeting Only", color: "#d9c8ef" },
+  { value: "hold", label: "Hold", color: "#efe0a0" },
+  { value: "in_progress", label: "In Progress", color: "#bfe3c8" },
+  { value: "done", label: "Done", color: "#b5e0da" },
 ] as const;
 
 export type Section = (typeof SECTIONS)[number]["value"];
-export const NO_SECTION = { value: "none", label: "No section", color: "#d9d3c3" } as const;
+export const NO_SECTION = { value: "none", label: "No section", color: "#dcdad4" } as const;
 export type BoardSection = Section | "none";
 export const BOARD_COLUMNS = [NO_SECTION, ...SECTIONS] as const;
 export const STATUSES = [

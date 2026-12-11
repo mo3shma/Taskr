@@ -46,7 +46,7 @@ export function ThemeToggle({ collapsed }: { collapsed?: boolean }) {
   const dark = mounted && resolvedTheme === "dark";
   return (
     <button
-      className="brut-flat flex min-h-9 w-full items-center gap-3 px-3 text-sm font-semibold"
+      className="flex min-h-8 w-full items-center gap-2.5 rounded-md px-2 text-sm font-medium text-muted hover:bg-accent"
       onClick={() => setTheme(dark ? "light" : "dark")}
       aria-label="Toggle dark mode"
       title="Toggle dark mode"
@@ -64,19 +64,19 @@ export function AppShell({ children, isAdmin = false, unread = 0 }: { children: 
   return (
     <div className="flex min-h-dvh">
       <aside
-        className={`hidden shrink-0 flex-col gap-4 border-r-2 border-ink bg-card p-3 md:flex ${collapsed ? "w-[72px]" : "w-52"}`}
+        className={`sticky top-0 hidden h-dvh shrink-0 flex-col gap-3 overflow-y-auto border-r border-ink bg-[var(--side)] p-2 md:flex ${collapsed ? "w-[60px]" : "w-60"}`}
       >
         <div className="flex items-center justify-between">
-          {!collapsed && <span className="px-1 text-2xl font-bold">Taskr</span>}
+          {!collapsed && <span className="px-2 text-lg font-bold">Taskr</span>}
           <button
             onClick={toggle}
-            className="flex size-10 items-center justify-center border-2 border-ink"
+            className="flex size-8 items-center justify-center rounded-md text-muted hover:bg-accent"
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
             {collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
           </button>
         </div>
-        <nav className="flex flex-1 flex-col gap-2">
+        <nav className="flex flex-1 flex-col gap-0.5">
           {nav.map(({ href, label, icon: Icon }) => {
             const active = path.startsWith(href);
             return (
@@ -86,25 +86,25 @@ export function AppShell({ children, isAdmin = false, unread = 0 }: { children: 
                 title={label}
                 aria-label={label}
                 aria-current={active ? "page" : undefined}
-                className={`flex min-h-10 items-center gap-3 border-2 px-3 font-bold ${active ? "border-ink bg-accent text-[#111] shadow-[2px_2px_0_0_var(--ink)]" : "border-transparent hover:border-ink"}`}
+                className={`flex min-h-8 items-center gap-2.5 rounded-md px-2 text-sm font-medium ${active ? "bg-accent text-ink" : "text-muted hover:bg-accent"}`}
               >
-                <Icon size={20} />
+                <Icon size={18} />
                 {!collapsed && <span>{label}</span>}
               </Link>
             );
           })}
         </nav>
-        <Link href="/notifications" title="Notifications" aria-label="Notifications" className="brut-flat flex min-h-9 items-center gap-3 px-3 text-sm font-semibold">
+        <Link href="/notifications" title="Notifications" aria-label="Notifications" className="flex min-h-8 items-center gap-2.5 rounded-md px-2 text-sm font-medium text-muted hover:bg-accent">
           <Bell size={20} />{!collapsed && <span>Notifications</span>}
           {unread > 0 && <span className="ml-auto bg-accent px-1.5 text-xs font-bold text-[#111]">{unread > 99 ? "99+" : unread}</span>}
         </Link>
         {isAdmin && (
-          <Link href="/automations" title="Automations" aria-label="Automations" className="brut-flat flex min-h-9 items-center gap-3 px-3 text-sm font-semibold">
+          <Link href="/automations" title="Automations" aria-label="Automations" className="flex min-h-8 items-center gap-2.5 rounded-md px-2 text-sm font-medium text-muted hover:bg-accent">
             <Zap size={20} />{!collapsed && <span>Automations</span>}
           </Link>
         )}
         {isAdmin && (
-          <Link href="/admin" title="Users and invites" aria-label="Users and invites" className="brut-flat flex min-h-9 items-center gap-3 px-3 text-sm font-semibold">
+          <Link href="/admin" title="Users and invites" aria-label="Users and invites" className="flex min-h-8 items-center gap-2.5 rounded-md px-2 text-sm font-medium text-muted hover:bg-accent">
             <Users size={20} />{!collapsed && <span>Users</span>}
           </Link>
         )}
@@ -112,10 +112,10 @@ export function AppShell({ children, isAdmin = false, unread = 0 }: { children: 
         <SignOut collapsed={collapsed} />
       </aside>
 
-      <main className="min-w-0 flex-1 p-4 pb-24 md:p-6 md:pb-8">{children}</main>
+      <main className="min-w-0 flex-1 p-4 pb-24 md:px-8 md:py-6 md:pb-10"><div className="mx-auto w-full max-w-[1920px]">{children}</div></main>
 
       <nav
-        className="fixed inset-x-0 bottom-0 z-10 grid h-16 grid-cols-5 border-t-2 border-ink bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-10 grid h-16 grid-cols-5 border-t border-ink bg-[var(--side)] pb-[env(safe-area-inset-bottom)] md:hidden"
         aria-label="Primary"
       >
         {[...mobileNav, { href: "/menu", label: "Menu", icon: Menu }].map(({ href, label, icon: Icon }) => {
@@ -125,7 +125,7 @@ export function AppShell({ children, isAdmin = false, unread = 0 }: { children: 
               key={href}
               href={href}
               aria-current={active ? "page" : undefined}
-              className={`flex flex-col items-center justify-center gap-0.5 text-xs font-bold ${active ? "bg-accent text-[#111]" : ""}`}
+              className={`flex flex-col items-center justify-center gap-0.5 text-xs font-bold ${active ? "bg-accent text-ink" : "text-muted"}`}
             >
               <Icon size={22} />
               {label}{href === "/menu" && unread > 0 ? ` (${unread})` : ""}

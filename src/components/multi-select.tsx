@@ -10,9 +10,11 @@ function initials(name: string) {
 }
 
 /** Compact searchable multi-select. Posts one hidden input per selected id under `name`. */
+const TONES: Record<string, string> = { blue: "var(--blue)", pink: "var(--pink)", green: "var(--green)", orange: "var(--orange)", accent: "var(--accent)" };
+
 export function MultiSelect({
-  name, items, selected, disabled = false, placeholder = "Select…", avatars = false,
-}: { name: string; items: Item[]; selected: string[]; disabled?: boolean; placeholder?: string; avatars?: boolean }) {
+  name, items, selected, disabled = false, placeholder = "Select…", avatars = false, tone = "accent",
+}: { name: string; items: Item[]; selected: string[]; disabled?: boolean; placeholder?: string; avatars?: boolean; tone?: keyof typeof TONES }) {
   const [value, setValue] = useState<string[]>(selected);
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
@@ -33,25 +35,30 @@ export function MultiSelect({
     const n = q.trim().toLowerCase();
     return n ? items.filter((i) => i.name.toLowerCase().includes(n)) : items;
   }, [items, q]);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    root.current?.dispatchEvent(new CustomEvent("autosave", { bubbles: true }));
+  }, [value]);
   const toggle = (id: string) => setValue((v) => (v.includes(id) ? v.filter((x) => x !== id) : [...v, id]));
 
   const Badge = ({ n }: { n: string }) =>
-    avatars ? <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-ink bg-blue text-[9px] leading-none tracking-tighter font-bold text-[#111]">{initials(n)}</span> : null;
+    avatars ? <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-blue text-[9px] leading-none font-semibold text-[#111]">{initials(n)}</span> : null;
 
   return (
     <div ref={root} className="relative">
       {value.map((id) => <input key={id} type="hidden" name={name} value={id} />)}
       <button
         type="button" disabled={disabled} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="listbox"
-        className="flex min-h-10 w-full items-center gap-1.5 border-2 border-ink bg-card px-2 py-1 text-left text-sm disabled:opacity-70"
+        className="flex min-h-8 w-full items-center gap-1.5 rounded border border-transparent px-1.5 py-0.5 text-left text-sm hover:bg-accent disabled:opacity-70 disabled:hover:bg-transparent"
       >
         <span className="flex flex-1 flex-wrap items-center gap-1">
-          {value.length === 0 && <span className="text-muted">{placeholder}</span>}
+          {!value.some((id) => byId.has(id)) && <span className="text-muted">{disabled ? "Empty" : placeholder}</span>}
           {value.map((id) => {
             const it = byId.get(id);
             if (!it) return null;
             return (
-              <span key={id} className="inline-flex max-w-full items-center gap-1 border border-ink bg-accent py-0.5 pl-1 pr-0.5 text-xs font-semibold text-[#111]">
+              <span key={id} className="inline-flex max-w-full items-center gap-1 rounded py-0.5 pl-1.5 pr-1 text-sm font-medium text-[#111]" style={{ background: avatars ? "transparent" : TONES[tone], color: avatars ? "var(--ink)" : "#111" }}>
                 <Badge n={it.name} />
                 <span className="truncate">{it.name}</span>
                 {!disabled && (
@@ -66,13 +73,13 @@ export function MultiSelect({
             );
           })}
         </span>
-        <ChevronDown size={16} className="shrink-0" />
+        {!disabled && <ChevronDown size={14} className="shrink-0 text-muted" />}
       </button>
       {open && (
-        <div className="absolute inset-x-0 top-full z-30 mt-1 border-2 border-ink bg-card shadow-[2px_2px_0_0_var(--ink)]">
+        <div className="absolute left-0 top-full z-30 mt-1 w-72 max-w-[85vw] rounded-md border border-ink bg-card shadow-lg">
           <input
             autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search…"
-            className="min-h-9 w-full border-b-2 border-ink bg-card px-2 text-sm outline-none"
+            className="min-h-9 w-full rounded-t-md border-b border-ink bg-card px-2 text-sm outline-none"
           />
           <ul role="listbox" aria-multiselectable className="max-h-56 overflow-y-auto">
             {filtered.length === 0 && <li className="px-2 py-2 text-xs text-muted">No matches</li>}
