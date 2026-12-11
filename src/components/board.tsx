@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import {
   DndContext, DragOverlay, PointerSensor, TouchSensor, closestCorners, useDroppable, useSensor, useSensors,
@@ -13,6 +14,7 @@ import { BOARD_COLUMNS, type BoardSection, type BoardTask } from "@/lib/tasks";
 import { createTask, moveTask } from "@/app/(app)/board/actions";
 
 function Card({ task }: { task: BoardTask }) {
+  const router = useRouter();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: task.id,
     data: { section: task.section },
@@ -23,35 +25,35 @@ function Card({ task }: { task: BoardTask }) {
       ref={setNodeRef}
       style={{
         transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.4 : 1,
-        borderLeftWidth: 10, borderLeftColor: color,
-        ...(task.overdue ? { background: "#ff5c5c", color: "#111" } : {}),
+        borderLeftWidth: 3, borderLeftColor: color,
       }}
       {...attributes}
       {...listeners}
-      className="brut-card touch-manipulation p-3"
+      className="brut-card cursor-pointer touch-manipulation p-3 hover:bg-accent/40"
+      onClick={(e) => { if (!(e.target as HTMLElement).closest("a")) router.push(`/tasks/${task.id}`); }}
       data-overdue={task.overdue || undefined}
     >
-      <Link href={`/tasks/${task.id}`} className="block font-bold leading-snug hover:underline" draggable={false}>
+      <Link href={`/tasks/${task.id}`} className="block font-medium leading-snug" draggable={false}>
         {task.title}
       </Link>
       <div className="mt-2 flex flex-wrap gap-1.5 font-mono text-xs">
         {task.overdue && (
-          <span className="border-2 border-[#111] bg-[#111] px-1.5 font-bold text-white">
-            OVERDUE {task.overdueDays}d
+          <span className="rounded bg-[#f4c7c3] px-1.5 font-medium text-[#5d1715]">
+            Overdue {task.overdueDays}d
           </span>
         )}
-        <span className="border-2 border-ink bg-accent px-1.5 text-[#111]">{task.priority}</span>
-        {task.labels && <span className="border-2 border-ink bg-pink px-1.5 text-[#111]">{task.labels}</span>}
-        {task.project && <span className="border-2 border-ink bg-blue px-1.5 text-[#111]">{task.project}</span>}
+        <span className="rounded bg-accent px-1.5">{task.priority}</span>
+        {task.labels && <span className="rounded bg-pink px-1.5 text-[#111]">{task.labels}</span>}
+        {task.project && <span className="rounded bg-blue px-1.5 text-[#111]">{task.project}</span>}
       </div>
       <dl className="mt-2 grid grid-cols-2 gap-x-2 font-mono text-xs">
         <div>
           <dt className={task.overdue ? "" : "text-muted"}>Created</dt>
-          <dd className="font-bold">{task.createdAt}</dd>
+          <dd>{task.createdAt}</dd>
         </div>
         <div>
           <dt className={task.overdue ? "" : "text-muted"}>Due</dt>
-          <dd className="font-bold">{task.dueEnd ?? "none"}</dd>
+          <dd>{task.dueEnd ?? "none"}</dd>
         </div>
       </dl>
       {task.assignee && <div className={`mt-2 text-sm ${task.overdue ? "" : "text-muted"}`}>{task.assignee}</div>}
@@ -68,16 +70,14 @@ function Column({
   const { setNodeRef, isOver } = useDroppable({ id: `col:${section.value}`, data: { section: section.value } });
   const [adding, setAdding] = useState(false);
   return (
-    <section className={`flex w-72 shrink-0 flex-col gap-3 ${className ?? ""}`} aria-label={section.label}>
-      <header className="flex items-center justify-between border-2 border-ink px-3 py-2" style={{ background: section.color }}>
+    <section className={`flex shrink-0 flex-col gap-2 ${className ?? ""}`} aria-label={section.label}>
+      <header className="flex items-center justify-between rounded-md px-3 py-1.5" style={{ background: section.color }}>
         <h2 className="font-bold text-[#111]">{section.label}</h2>
-        <span className="font-mono text-sm text-[#111]">{tasks.length}</span>
+        <span className="flex items-center gap-2 text-sm text-[#111]">
+          {tasks.some((t) => t.overdue) && <span className="rounded bg-[#f4c7c3] px-1.5 text-xs font-medium text-[#5d1715]">{tasks.filter((t) => t.overdue).length} overdue</span>}
+          <b>{tasks.length}</b>
+        </span>
       </header>
-      <div ref={setNodeRef} className={`flex min-h-24 flex-1 flex-col gap-3 p-1 ${isOver ? "outline-2 outline-dashed outline-ink" : ""}`}>
-        <SortableContext items={tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
-          {tasks.map((t) => <Card key={t.id} task={t} />)}
-        </SortableContext>
-      </div>
       {canEdit &&
         (adding ? (
           <form
@@ -103,19 +103,24 @@ function Column({
           </form>
         ) : (
           <div className="flex gap-2">
-            <button onClick={() => setAdding(true)} className="flex min-h-10 flex-1 items-center gap-2 border-2 border-dashed border-ink px-3 font-bold">
-              <Plus size={18} /> New task
+            <button onClick={() => setAdding(true)} className="flex min-h-10 flex-1 items-center gap-2 rounded-md px-2 text-sm font-medium text-muted hover:bg-accent">
+              <Plus size={16} /> New task
             </button>
             <Link
               href={`/tasks/new?section=${section.value === "none" ? "" : section.value}`}
               aria-label={`New ${section.label} task with all attributes`}
               title="Open full form"
-              className="flex size-10 items-center justify-center border-2 border-ink bg-card"
+              className="flex size-8 items-center justify-center rounded-md text-muted hover:bg-accent"
             >
               <Maximize2 size={18} />
             </Link>
           </div>
         ))}
+      <div ref={setNodeRef} className={`flex min-h-24 flex-1 flex-col gap-3 p-1 ${isOver ? "outline-2 outline-dashed outline-ink" : ""}`}>
+        <SortableContext items={tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
+          {tasks.map((t) => <Card key={t.id} task={t} />)}
+        </SortableContext>
+      </div>
     </section>
   );
 }
@@ -244,11 +249,11 @@ export function Board({
       </div>
 
       <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={onDragStart} onDragEnd={onDragEnd}>
-        <div className="flex gap-5 md:overflow-x-auto md:pb-6">
+        <div className="flex gap-4 md:overflow-x-auto md:pb-6">
           {BOARD_COLUMNS.map((s) => (
             <Column
               key={s.value} section={s} tasks={shown(s.value)} canEdit={canEdit} onAdd={onAdd}
-              className={tab === s.value ? "w-full md:w-72" : "hidden md:flex"}
+              className={tab === s.value ? "w-full md:min-w-[17rem] md:flex-1" : "hidden md:flex md:min-w-[17rem] md:flex-1"}
             />
           ))}
         </div>
