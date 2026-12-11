@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { Download, Share, X } from "lucide-react";
 
 type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
@@ -16,6 +17,7 @@ function snoozed() {
 
 /** Registers the service worker and offers installation: native prompt on Chrome/Edge/Android, a how-to on iOS Safari. */
 export function Pwa() {
+  const path = usePathname();
   const [evt, setEvt] = useState<InstallEvent | null>(null);
   const [ios, setIos] = useState(false);
   const [open, setOpen] = useState(false);
@@ -55,9 +57,9 @@ export function Pwa() {
     setEvt(null);
   }
 
-  if (!open || (!evt && !ios)) return null;
+  if (!open || (!evt && !ios) || path.startsWith("/tasks")) return null;
   return (
-    <div role="dialog" aria-label="Install Taskr" className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[60] mx-auto flex max-w-md items-start gap-3 rounded-xl border border-ink/20 bg-card p-3 text-sm shadow-xl md:inset-x-auto md:right-4 md:mx-0">
+    <div role="dialog" aria-label="Install Taskr" className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-4 z-[60] mx-auto flex max-w-md items-start gap-3 rounded-xl border border-ink/20 bg-card p-3 text-sm shadow-xl md:inset-x-auto md:right-4 md:mx-0">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/icons/icon-192.png" alt="" width={40} height={40} className="size-10 rounded-lg" />
       <div className="min-w-0 flex-1">

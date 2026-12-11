@@ -28,14 +28,14 @@ export type TaskFormValues = {
   updatedAt?: Date | string | null;
 };
 
-const ctl = "min-h-8 w-full rounded border border-transparent bg-transparent px-1.5 text-sm hover:bg-accent focus:bg-accent disabled:opacity-100 disabled:hover:bg-transparent";
+const ctl = "min-h-10 sm:min-h-8 w-full rounded border border-transparent bg-transparent px-1.5 text-sm hover:bg-accent focus:bg-accent disabled:opacity-100 disabled:hover:bg-transparent";
 const fmt = (d?: Date | string | null) => (d ? new Date(d).toLocaleString("en-US", { dateStyle: "long", timeStyle: "short", timeZone: "UTC" }) + " UTC" : "");
 
 function Row({ icon: Icon, label, children }: { icon: React.ComponentType<{ size?: number }>; label: string; children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[7.5rem_1fr] items-start gap-2 sm:grid-cols-[10rem_1fr]">
-      <div className="flex min-h-8 items-center gap-2 text-sm text-muted"><Icon size={16} /><span className="truncate">{label}</span></div>
-      <div className="flex min-h-8 min-w-0 items-center">{children}</div>
+    <div className="grid grid-cols-1 items-start gap-0.5 sm:grid-cols-[10rem_1fr] sm:gap-2">
+      <div className="flex items-center gap-2 pt-1 text-xs text-muted sm:min-h-8 sm:pt-0 sm:text-sm"><Icon size={16} /><span className="sm:truncate">{label}</span></div>
+      <div className="flex min-h-10 min-w-0 items-center sm:min-h-8">{children}</div>
     </div>
   );
 }

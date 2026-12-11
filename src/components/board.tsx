@@ -25,7 +25,7 @@ function Card({ task, color, onStatus }: { task: BoardTask; color: string; onSta
       ref={setNodeRef}
       style={{
         transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.4 : 1,
-        borderLeftWidth: 3, borderLeftColor: color,
+        borderWidth: 2, borderColor: color,
       }}
       {...attributes}
       {...listeners}
@@ -328,7 +328,7 @@ export function Board({
         <select
           aria-label="Section" value={tab} onChange={(e) => setTab(e.target.value as typeof tab)}
           className="min-h-10 w-full border-2 border-ink bg-card px-3 text-sm font-semibold"
-          style={{ borderLeftWidth: 8, borderLeftColor: columns.find((c) => c.value === tab)?.color }}
+          style={{ borderColor: columns.find((c) => c.value === tab)?.color }}
         >
           {cols.map((s) => <option key={s.value} value={s.value}>{s.label} ({shown(s.value).length})</option>)}
         </select>

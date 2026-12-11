@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarDays, BarChart3, Sparkles, Route, Users, Bell, Zap, UserCog } from "lucide-react";
+import { CalendarDays, BarChart3, Sparkles, Route, Users, Bell, Zap, UserCog, FolderKanban } from "lucide-react";
 import { SkinToggle, ThemeToggle } from "@/components/app-shell";
 import { SignOut } from "@/components/sign-out";
 import { requireUser } from "@/lib/session";
@@ -14,6 +14,7 @@ export default async function MenuPage() {
         <p className="font-mono text-sm text-muted">{me.name} · {(me as { role?: string }).role}</p>
       </div>
       <Link href="/notifications" className={link}><Bell size={20} /> Notifications</Link>
+      <Link href="/projects" className={link}><FolderKanban size={20} /> Projects</Link>
       <Link href="/calendar" className={link}><CalendarDays size={20} /> Calendar</Link>
       <Link href="/insights" className={link}><Sparkles size={20} /> AI insights</Link>
       <Link href="/roadmap" className={link}><Route size={20} /> Roadmap</Link>
