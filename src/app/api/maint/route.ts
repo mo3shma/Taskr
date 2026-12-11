@@ -32,7 +32,12 @@ export async function GET(req: Request) {
   if (!secret || !ok(url.searchParams.get("k") ?? "", secret)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   const op = url.searchParams.get("op") ?? "status";
 
-  if (op === "status") return NextResponse.json(await load());
+  if (op === "status") {
+    const p = await load();
+    // Self-heal: if a run looks stalled (no progress for 40s), kick the next chunk.
+    if (p && p.state === "running" && Date.now() - Date.parse(p.updatedAt) > 40000) { chain(url, p.day); return NextResponse.json({ ...p, kicked: true }); }
+    return NextResponse.json(p);
+  }
 
   if (op === "start") {
     const b = await saveBackupInDb(`before wipe ${new Date().toISOString()}`);
