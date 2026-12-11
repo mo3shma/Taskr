@@ -11,6 +11,7 @@ export type TaskFilters = {
   person?: string;
   project?: string;
   overdueOnly?: boolean;
+  boardId?: string;
 };
 
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -25,6 +26,7 @@ export function todayStr() {
 
 export function taskWhere(f: TaskFilters): SQL | undefined {
   const c: (SQL | undefined)[] = [];
+  if (f.boardId) c.push(eq(tasks.boardId, f.boardId));
   const status = f.status ?? "open";
   if (status === "open") c.push(sql`${tasks.status} <> 'done'`);
   if (status === "done") c.push(eq(tasks.status, "done"));

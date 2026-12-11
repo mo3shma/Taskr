@@ -1,5 +1,6 @@
 "use server";
 
+import { currentBoardId } from "@/lib/boards";
 import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -28,7 +29,7 @@ function normPeriod(t: "year" | "quarter" | "month", p: number) {
 export async function createItem(fd: FormData) {
   const u = await requireEditor();
   const d = itemSchema.parse({ ...Object.fromEntries(fd), projectId: fd.get("projectId") || null });
-  await db.insert(roadmapItems).values({ ...d, notes: d.notes || null, period: normPeriod(d.periodType, d.period), createdBy: u.id });
+  await db.insert(roadmapItems).values({ ...d, boardId: await currentBoardId(), notes: d.notes || null, period: normPeriod(d.periodType, d.period), createdBy: u.id });
   revalidatePath("/roadmap");
 }
 
@@ -73,6 +74,7 @@ Max 12 suggestions. Prefer concrete, outcome-based titles. Never invent task ids
 
 export async function runAiReview(fd: FormData) {
   await requireEditor();
+  const boardId = await currentBoardId();
   if (!aiEnabled()) return;
   const year = z.coerce.number().int().parse(fd.get("year"));
   const projectId = (fd.get("projectId") as string) || null;
@@ -85,15 +87,15 @@ export async function runAiReview(fd: FormData) {
       who: sql<string | null>`(select string_agg(u.name, ', ') from ${taskAssignees} ta join ${user} u on u.id = ta.user_id where ta.task_id = tasks.id and ta.role = 'assignee')`,
     })
     .from(tasks)
-    .where(and(ne(tasks.status, "done"), sql`${tasks.parentId} is null`, projectId ? eq(tasks.projectId, projectId) : sql`true`))
+    .where(and(eq(tasks.boardId, boardId), ne(tasks.status, "done"), sql`${tasks.parentId} is null`, projectId ? eq(tasks.projectId, projectId) : sql`true`))
     .orderBy(sql`${tasks.dueEnd} asc nulls last`)
     .limit(120);
   const counts = await db
     .select({ status: tasks.status, n: sql<number>`count(*)::int` })
     .from(tasks)
-    .where(and(sql`${tasks.parentId} is null`, projectId ? eq(tasks.projectId, projectId) : sql`true`))
+    .where(and(eq(tasks.boardId, boardId), sql`${tasks.parentId} is null`, projectId ? eq(tasks.projectId, projectId) : sql`true`))
     .groupBy(tasks.status);
-  const items = await loadRoadmap(year, projectId);
+  const items = await loadRoadmap(year, projectId, boardId);
 
   const prompt = JSON.stringify({
     mode,
@@ -112,7 +114,7 @@ export async function runAiReview(fd: FormData) {
   if (sugs.length) {
     await db.insert(roadmapSuggestions).values(
       sugs.map((s) => ({
-        projectId, year, rationale: s.rationale?.slice(0, 1000) ?? null,
+        projectId, year, boardId, rationale: s.rationale?.slice(0, 1000) ?? null,
         payload: { ...s, taskIds: (s.taskIds ?? []).filter((id) => validTasks.has(id)) },
       })),
     );
@@ -120,7 +122,7 @@ export async function runAiReview(fd: FormData) {
   const notes: { kind: string; body: string }[] = [];
   if (out.analysis) notes.push({ kind: "analysis", body: out.analysis.slice(0, 6000) });
   if (out.notes) notes.push({ kind: "ai_notes", body: out.notes.slice(0, 6000) });
-  if (notes.length) await db.insert(roadmapNotes).values(notes.map((n) => ({ ...n, projectId, year })));
+  if (notes.length) await db.insert(roadmapNotes).values(notes.map((n) => ({ ...n, projectId, year, boardId })));
   revalidatePath("/roadmap");
 }
 
@@ -134,7 +136,7 @@ export async function decideSuggestion(fd: FormData) {
     const p = s.payload as Sug;
     if (p.action === "create" && p.title && p.periodType) {
       const [row] = await db.insert(roadmapItems).values({
-        projectId: s.projectId, title: p.title.slice(0, 300), notes: p.notes ?? null, periodType: p.periodType, year: s.year,
+        projectId: s.projectId, boardId: s.boardId, title: p.title.slice(0, 300), notes: p.notes ?? null, periodType: p.periodType, year: s.year,
         period: normPeriod(p.periodType, p.period ?? 0), status: p.status ?? "planned", createdBy: u.id,
       }).returning({ id: roadmapItems.id });
       if (p.taskIds?.length) await db.insert(roadmapItemTasks).values(p.taskIds.map((taskId) => ({ itemId: row.id, taskId }))).onConflictDoNothing();

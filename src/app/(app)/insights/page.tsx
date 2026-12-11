@@ -6,11 +6,13 @@ import { C, Donut, HeatStrip, Kpi, Legend, StackBars, Trend } from "@/components
 import { loadInsights } from "@/lib/insights-data";
 import { BOARD_COLUMNS } from "@/lib/tasks";
 import { loadAiRead } from "@/lib/ai-cache";
+import { currentBoardId } from "@/lib/boards";
 import { aiRead, askQuestion } from "./actions";
 
 export default async function InsightsPage() {
   await requireUser();
-  const [d, cached] = await Promise.all([loadInsights(), loadAiRead()]);
+  const boardId = await currentBoardId();
+  const [d, cached] = await Promise.all([loadInsights(boardId), loadAiRead(boardId)]);
   const k = d.kpi;
   const total = k.open + k.done;
   const rate = total ? Math.round((k.done / total) * 100) : 0;

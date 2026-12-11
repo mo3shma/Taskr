@@ -1,6 +1,7 @@
 import { Fragment } from "react";
 import Link from "next/link";
 import { FilterBar } from "@/components/filter-bar";
+import { currentBoardId } from "@/lib/boards";
 import { filterOptions, parseFilters, type RawParams } from "@/lib/filters";
 import { SORTS, isOverdue, listTasks } from "@/lib/task-queries";
 import { BOARD_COLUMNS } from "@/lib/tasks";
@@ -12,14 +13,15 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 export default async function ListPage({ searchParams }: { searchParams: Promise<RawParams> }) {
   await requireUser();
   const sp = await searchParams;
-  const f = parseFilters(sp);
+  const boardId = await currentBoardId();
+  const f = { ...parseFilters(sp), boardId };
   const sortParam = one(sp.sort);
   const sort = (sortParam && sortParam in SORTS ? sortParam : "due") as keyof typeof SORTS;
   const group = one(sp.group) === "project" ? "project" : one(sp.group) === "section" ? "section" : "";
   const page = Math.max(1, parseInt(one(sp.page) ?? "1", 10) || 1);
 
   const [opts, { rows, total }] = await Promise.all([
-    filterOptions(),
+    filterOptions(boardId),
     listTasks(f, { sort, group, page, pageSize: PAGE_SIZE }),
   ]);
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));

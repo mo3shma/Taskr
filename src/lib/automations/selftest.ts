@@ -31,7 +31,7 @@ export async function selfTest(a: Auto): Promise<{ ok: boolean; lines: string[] 
 
   let id: string | null = null;
   try {
-    const base: Record<string, unknown> = { title: `[Self-test] ${a.name}`.slice(0, 120), ...fields };
+    const base: Record<string, unknown> = { title: `[Self-test] ${a.name}`.slice(0, 120), ...(a.boardId ? { boardId: a.boardId } : {}), ...fields };
     const start = field === "status" ? from : field === "section" ? null : to === "medium" ? "high" : "medium";
     base[field] = start;
     const [t] = await db.insert(tasks).values(base as typeof tasks.$inferInsert).returning({ id: tasks.id });

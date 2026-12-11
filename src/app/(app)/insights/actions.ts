@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/session";
 import { requireEditor } from "@/lib/permissions";
 import { aiEnabled, aiJson, aiText } from "@/lib/ai";
 import { workspaceSnapshot } from "@/lib/ai-context";
+import { currentBoardId } from "@/lib/boards";
 import { SECTIONS } from "@/lib/tasks";
 import { buildAiRead, saveAiRead } from "@/lib/ai-cache";
 
@@ -26,8 +27,9 @@ export type AiRead = { ok: boolean; error?: string; headline?: string; callouts?
 /** Manual refresh from the dashboard; the result is cached for everyone. */
 export async function aiRead(): Promise<AiRead> {
   await requireUser();
-  const r = await buildAiRead();
-  if (r.ok) await saveAiRead(r);
+  const boardId = await currentBoardId();
+  const r = await buildAiRead(boardId);
+  if (r.ok) await saveAiRead(boardId, r);
   return r;
 }
 
@@ -38,7 +40,7 @@ export async function askQuestion(question: string): Promise<AiResult> {
   if (!aiEnabled()) return { ok: false, text: "AI is not configured." };
   return guard(async () => ({
     ok: true,
-    text: await aiText(SYS + " Answer in at most 4 short bullet points.", `QUESTION: ${qn.data}\n\nDATA:\n${JSON.stringify(await workspaceSnapshot())}`),
+    text: await aiText(SYS + " Answer in at most 4 short bullet points.", `QUESTION: ${qn.data}\n\nDATA:\n${JSON.stringify(await workspaceSnapshot(await currentBoardId()))}`),
   }));
 }
 

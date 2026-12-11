@@ -7,6 +7,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { activity, attachments, comments, taskAssignees, taskDependencies, tasks } from "@/db/schema";
 import { requireEditor } from "@/lib/permissions";
+import { currentBoardId } from "@/lib/boards";
 import { emitChange, emitSimple } from "@/lib/automations/engine";
 import { snapshotTask } from "@/lib/automations/snapshot";
 import { parseTaskForm, resolveProject, saveOptions, savePeople, saveRelations, taskValues } from "./save";
@@ -17,7 +18,7 @@ export async function createTaskFull(formData: FormData) {
   const projectId = await resolveProject(base, user.id);
   const [t] = await db
     .insert(tasks)
-    .values({ ...taskValues(base, projectId), createdBy: user.id, position: Date.now() })
+    .values({ ...taskValues(base, projectId), boardId: await currentBoardId(), createdBy: user.id, position: Date.now() })
     .returning({ id: tasks.id });
   await saveRelations(t.id, rel);
   await db.insert(activity).values({ taskId: t.id, userId: user.id, action: "created" });
@@ -85,7 +86,7 @@ export async function addSubtask(formData: FormData) {
   const [t] = await db
     .insert(tasks)
     .values({
-      title, parentId, section: parent.section, projectId: parent.projectId,
+      title, parentId, boardId: parent.boardId, section: parent.section, projectId: parent.projectId,
       dueEnd: due ?? null, createdBy: user.id, position: Date.now(),
     })
     .returning({ id: tasks.id });

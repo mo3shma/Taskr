@@ -1,7 +1,8 @@
 "use server";
 
+import { currentBoardId } from "@/lib/boards";
 import { revalidatePath } from "next/cache";
-import { eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { tasks, activity, appSettings } from "@/db/schema";
@@ -20,10 +21,10 @@ export async function createTask(input: { title: string; section: z.infer<typeof
   const [{ max }] = await db
     .select({ max: sql<number>`coalesce(max(${tasks.position}), 0)` })
     .from(tasks)
-    .where(data.section === "none" ? isNull(tasks.section) : eq(tasks.section, data.section));
+    .where(and(eq(tasks.boardId, await currentBoardId()), data.section === "none" ? isNull(tasks.section) : eq(tasks.section, data.section)));
   const [t] = await db
     .insert(tasks)
-    .values({ title: data.title, section: data.section === "none" ? null : data.section, position: Number(max) + 1000, createdBy: user.id })
+    .values({ title: data.title, boardId: await currentBoardId(), section: data.section === "none" ? null : data.section, position: Number(max) + 1000, createdBy: user.id })
     .returning({ id: tasks.id });
   await db.insert(activity).values({ taskId: t.id, userId: user.id, action: "created" });
   const created = await snapshotTask(t.id);

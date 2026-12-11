@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
 import { SignOut } from "./sign-out";
+import { BoardSwitcher, type BoardOpt } from "./board-switcher";
 import { Motion } from "./motion";
 import {
   KanbanSquare, List, FolderKanban, Menu, UserRound, CalendarDays, BarChart3, Sparkles, Route, Users, PanelLeftClose, PanelLeftOpen, Sun, Moon, Bell, Zap,
@@ -58,7 +59,7 @@ export function ThemeToggle({ collapsed }: { collapsed?: boolean }) {
   );
 }
 
-export function AppShell({ children, isAdmin = false, unread = 0 }: { children: React.ReactNode; isAdmin?: boolean; unread?: number }) {
+export function AppShell({ children, isAdmin = false, unread = 0, boards = [], currentBoardId = "" }: { children: React.ReactNode; isAdmin?: boolean; unread?: number; boards?: BoardOpt[]; currentBoardId?: string }) {
   const path = usePathname();
   const [collapsed, toggle] = useCollapsed();
 
@@ -77,6 +78,7 @@ export function AppShell({ children, isAdmin = false, unread = 0 }: { children: 
             {collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
           </button>
         </div>
+        {!collapsed && boards.length > 0 && <BoardSwitcher boards={boards} currentId={currentBoardId} />}
         <nav className="flex flex-1 flex-col gap-0.5">
           {nav.map(({ href, label, icon: Icon }) => {
             const active = path.startsWith(href);
@@ -113,7 +115,8 @@ export function AppShell({ children, isAdmin = false, unread = 0 }: { children: 
         <SignOut collapsed={collapsed} />
       </aside>
 
-      <main className="min-w-0 flex-1 p-4 pb-24 md:px-8 md:py-6 md:pb-10"><div className="mx-auto w-full max-w-[1920px]"><Motion>{children}</Motion></div></main>
+      <main className="min-w-0 flex-1 p-4 pb-24 md:px-8 md:py-6 md:pb-10">
+        {boards.length > 0 && <div className="mb-3 md:hidden"><BoardSwitcher boards={boards} currentId={currentBoardId} /></div>}<div className="mx-auto w-full max-w-[1920px]"><Motion>{children}</Motion></div></main>
 
       <nav
         className="fixed inset-x-0 bottom-0 z-10 grid h-16 grid-cols-5 border-t border-ink bg-[var(--side)] pb-[env(safe-area-inset-bottom)] md:hidden"
