@@ -126,3 +126,8 @@ main .max-w-2xl, main .max-w-3xl, main .max-w-4xl, main .max-w-5xl, main .max-w-
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* Overdue cards: soft, faded red tint */
+.brut-card[data-overdue] { background-color: color-mix(in srgb, #e5484d 10%, var(--card, transparent)); }
+.brut-card[data-overdue]:hover { background-color: color-mix(in srgb, #e5484d 15%, var(--card, transparent)); }
+.dark .brut-card[data-overdue] { background-color: color-mix(in srgb, #e5484d 16%, var(--card, transparent)); }
