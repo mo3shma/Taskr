@@ -1,18 +1,46 @@
 "use client";
 
 import Link from "next/link";
+import { useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import {
-  DndContext, DragOverlay, PointerSensor, TouchSensor, closestCenter, closestCorners, useDroppable, useSensor, useSensors,
+  DndContext, DragOverlay, PointerSensor, TouchSensor, closestCenter, closestCorners, pointerWithin, useDroppable, useSensor, useSensors,
   type CollisionDetection, type DragEndEvent, type DragStartEvent,
 } from "@dnd-kit/core";
 import { SortableContext, arrayMove, horizontalListSortingStrategy, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Check, GripVertical, Maximize2, Plus } from "lucide-react";
+import { Check, GripVertical, ArrowUpDown, Maximize2, Plus } from "lucide-react";
 import { type BoardSection, type BoardTask, type ColumnDef } from "@/lib/tasks";
 import { SectionMenu } from "@/components/section-menu";
 import { addSection, createTask, moveTask, saveColumnOrder, setTaskStatus } from "@/app/(app)/board/actions";
+
+type SortMode = "created" | "created_old" | "due" | "priority" | "manual";
+const SORTS: { value: SortMode; label: string }[] = [
+  { value: "created", label: "Newest first" },
+  { value: "created_old", label: "Oldest first" },
+  { value: "due", label: "Due date" },
+  { value: "priority", label: "Priority" },
+  { value: "manual", label: "Manual order" },
+];
+const PRIO = { high: 0, medium: 1, low: 2 } as const;
+function sortTasks(list: BoardTask[], mode: SortMode): BoardTask[] {
+  const a = [...list];
+  if (mode === "created") a.sort((x, y) => y.createdTs - x.createdTs);
+  else if (mode === "created_old") a.sort((x, y) => x.createdTs - y.createdTs);
+  else if (mode === "due") a.sort((x, y) => (x.dueEnd ?? "9999").localeCompare(y.dueEnd ?? "9999") || y.createdTs - x.createdTs);
+  else if (mode === "priority") a.sort((x, y) => PRIO[x.priority] - PRIO[y.priority] || y.createdTs - x.createdTs);
+  else a.sort((x, y) => x.position - y.position);
+  return a;
+}
+const SORT_KEY = "taskr-section-sort";
+const subscribeSort = (cb: () => void) => { window.addEventListener("storage", cb); window.addEventListener("taskr-sort", cb); return () => { window.removeEventListener("storage", cb); window.removeEventListener("taskr-sort", cb); }; };
+function useSectionSorts(): [Record<string, SortMode>, (section: string, mode: SortMode) => void] {
+  const raw = useSyncExternalStore(subscribeSort, () => localStorage.getItem(SORT_KEY) ?? "", () => "");
+  let map: Record<string, SortMode> = {};
+  try { map = raw ? JSON.parse(raw) : {}; } catch { /* ignore */ }
+  return [map, (section, mode) => { localStorage.setItem(SORT_KEY, JSON.stringify({ ...map, [section]: mode })); window.dispatchEvent(new Event("taskr-sort")); }];
+}
 
 function Card({ task, color, onStatus }: { task: BoardTask; color: string; onStatus: (id: string, status: BoardTask["status"]) => void }) {
   const router = useRouter();
@@ -74,10 +102,19 @@ function Card({ task, color, onStatus }: { task: BoardTask; color: string; onSta
   );
 }
 
+function DropChip({ section }: { section: ColumnDef }) {
+  const { setNodeRef, isOver } = useDroppable({ id: `col:${section.value}`, data: { section: section.value } });
+  return (
+    <div ref={setNodeRef} data-drop={`col:${section.value}`} className={`shrink-0 rounded-full border-2 px-3 py-2 text-sm font-bold text-[#111] ${isOver ? "scale-105 ring-2 ring-ink" : ""}`} style={{ background: section.color, borderColor: section.color }}>
+      {section.label}
+    </div>
+  );
+}
+
 function Column({
-  section, tasks, canEdit, onAdd, onStatus, className, all,
+  section, tasks, canEdit, onAdd, onStatus, className, all, sort, onSort,
 }: {
-  section: ColumnDef; tasks: BoardTask[]; canEdit: boolean; all: ColumnDef[];
+  section: ColumnDef; tasks: BoardTask[]; canEdit: boolean; all: ColumnDef[]; sort: SortMode; onSort: (m: SortMode) => void;
   onAdd: (s: BoardSection, title: string) => void; onStatus: (id: string, status: BoardTask["status"]) => void; className?: string;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: `col:${section.value}`, data: { section: section.value } });
@@ -87,7 +124,7 @@ function Column({
     <section
       ref={setSortRef}
       style={{ transform: CSS.Translate.toString(transform), transition, opacity: isDragging ? 0.6 : 1, zIndex: isDragging ? 20 : undefined }}
-      className={`flex shrink-0 flex-col gap-2 ${className ?? ""}`} aria-label={section.label}
+      className={`flex shrink-0 flex-col gap-2 ${className ?? ""}`} aria-label={section.label} data-drop={`col:${section.value}`}
     >
       <header className="group sticky top-0 z-10 flex items-center justify-between rounded-md px-2 py-1.5" style={{ background: section.color }}>
         <div className="flex min-w-0 items-center gap-1">
@@ -100,6 +137,12 @@ function Column({
           <h2 className="truncate font-bold text-[#111]">{section.label}</h2>
         </div>
         <span className="flex items-center gap-2 text-sm text-[#111]">
+          <label className="relative flex size-7 cursor-pointer items-center justify-center rounded hover:bg-black/10" title={`Sort: ${SORTS.find((x) => x.value === sort)?.label}`}>
+            <ArrowUpDown size={15} aria-hidden />
+            <select aria-label={`Sort ${section.label}`} value={sort} onChange={(e) => onSort(e.target.value as SortMode)} className="absolute inset-0 cursor-pointer opacity-0">
+              {SORTS.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
+            </select>
+          </label>
           <b>{tasks.length}</b>
           {canEdit && section.value !== "none" && <SectionMenu section={section} others={all.filter((c) => c.value !== section.value && c.value !== "none")} count={tasks.length} />}
         </span>
@@ -184,6 +227,8 @@ export function Board({
   const [dept, setDept] = useState("");
   const [q, setQ] = useState("");
   const [, start] = useTransition();
+  const [sorts, setSort] = useSectionSorts();
+  const modeOf = (v: string): SortMode => sorts[v] ?? "created";
   const [order, setOrder] = useState<string[]>(() => {
     const known = columns.map((c) => c.value);
     const saved = columnOrder.filter((v) => known.includes(v));
@@ -191,10 +236,24 @@ export function Board({
   });
   const cols = [...order.filter((v) => columns.some((c) => c.value === v)), ...columns.map((c) => c.value).filter((v) => !order.includes(v))]
     .map((v) => columns.find((c) => c.value === v)!);
-  const collision: CollisionDetection = (args) =>
-    args.active.data.current?.type === "column"
-      ? closestCenter({ ...args, droppableContainers: args.droppableContainers.filter((c) => String(c.id).startsWith("sec:")) })
-      : closestCorners({ ...args, droppableContainers: args.droppableContainers.filter((c) => !String(c.id).startsWith("sec:")) });
+  const collision: CollisionDetection = (args) => {
+    if (args.active.data.current?.type === "column") {
+      return closestCenter({ ...args, droppableContainers: args.droppableContainers.filter((c) => String(c.id).startsWith("sec:")) });
+    }
+    const pool = args.droppableContainers.filter((c) => !String(c.id).startsWith("sec:"));
+    // The pointer decides. A card under it wins; else the column / drop chip under it (found from the DOM, because
+    // dnd-kit measures empty columns as 0px high on a very large board).
+    const pc = args.pointerCoordinates;
+    if (pc) {
+      const cardHits = pointerWithin({ ...args, droppableContainers: pool.filter((c) => !String(c.id).startsWith("col:")) });
+      if (cardHits.length) return closestCorners({ ...args, droppableContainers: pool.filter((c) => cardHits.some((h) => h.id === c.id)) });
+      const el = document.elementsFromPoint(pc.x, pc.y).find((n) => n.hasAttribute("data-drop"));
+      const id = el?.getAttribute("data-drop");
+      const found = id ? pool.find((c) => c.id === id) : undefined;
+      if (found) return [{ id: found.id, data: { droppableContainer: found, value: 0 } }];
+    }
+    return closestCorners({ ...args, droppableContainers: pool });
+  };
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
@@ -214,7 +273,7 @@ export function Board({
     (!q || t.title.toLowerCase().includes(q.toLowerCase()));
   // Drag math uses all tasks in a column; only rendering is filtered.
   const bySection = (s: BoardSection) => tasks.filter((t) => t.section === s).sort((a, b) => a.position - b.position);
-  const shown = (s: BoardSection) => bySection(s).filter(visible);
+  const shown = (s: BoardSection) => sortTasks(bySection(s).filter(visible), modeOf(s));
 
   function onStatus(id: string, status: BoardTask["status"]) {
     const oldSection = tasks.find((t) => t.id === id)?.section ?? null;
@@ -265,9 +324,11 @@ export function Board({
       if (!overTask) return;
       target = overTask.section;
     }
+    if (moving.section === target && modeOf(target) !== "manual") { setToast("This section is sorted automatically. Choose Manual order from its sort button to reorder by hand."); setTimeout(() => setToast(""), 4000); return; }
+    const manual = modeOf(target) === "manual";
     const col = bySection(target).filter((t) => t.id !== id);
-    let index = overTask ? col.findIndex((t) => t.id === overTask!.id) : col.length;
-    if (overTask && moving.section === target && moving.position < overTask.position) index += 1;
+    let index = overTask && manual ? col.findIndex((t) => t.id === overTask!.id) : col.length;
+    if (overTask && manual && moving.section === target && moving.position < overTask.position) index += 1;
     const before = col[index - 1]?.position;
     const after = col[index]?.position;
     const position =
@@ -340,7 +401,7 @@ export function Board({
         <div ref={scrollRef} className="flex gap-4 md:overflow-auto">
           {cols.map((s) => (
             <Column
-              key={s.value} section={s} all={cols} tasks={shown(s.value)} canEdit={canEdit} onAdd={onAdd} onStatus={onStatus}
+              key={s.value} section={s} all={cols} tasks={shown(s.value)} sort={modeOf(s.value)} onSort={(m) => setSort(s.value, m)} canEdit={canEdit} onAdd={onAdd} onStatus={onStatus}
               className={tab === s.value ? "w-full md:min-w-[17rem] md:flex-1" : "hidden md:flex md:min-w-[17rem] md:flex-1"}
             />
           ))}
@@ -371,6 +432,12 @@ export function Board({
           )}
         </div>
         </SortableContext>
+        {active && canEdit && (
+          <div className="fixed inset-x-0 top-0 z-40 border-b border-ink/20 bg-bg/95 px-3 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] md:hidden">
+            <p className="mb-1 text-xs font-semibold text-muted">Drop on a section to move the task</p>
+            <div className="flex gap-2 overflow-x-auto pb-1">{cols.filter((c) => c.value !== active.section).map((c) => <DropChip key={c.value} section={c} />)}</div>
+          </div>
+        )}
         <DragOverlay>
           {active && <div className="brut-card rotate-1 p-3 font-medium shadow-xl">{active.title}</div>}
         </DragOverlay>

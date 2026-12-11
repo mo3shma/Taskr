@@ -21,6 +21,7 @@ export default async function BoardPage() {
       priority: tasks.priority,
       dueEnd: tasks.dueEnd,
       createdAt: sql<string>`to_char(${tasks.createdAt}, 'YYYY-MM-DD')`,
+      createdTs: sql<number>`(extract(epoch from ${tasks.createdAt}) * 1000)::float8`,
       position: tasks.position,
       assignee: sql<string | null>`(select u.name from ${taskAssignees} ta join ${user} u on u.id = ta.user_id where ta.task_id = ${tasks.id} and ta.role = 'assignee' limit 1)`,
       project: projects.name,

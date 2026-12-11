@@ -34,6 +34,7 @@ export type BoardTask = {
   priority: "low" | "medium" | "high";
   dueEnd: string | null;
   createdAt: string;
+  createdTs: number;
   overdueDays: number;
   position: number;
   assignee: string | null;
