@@ -35,8 +35,8 @@ export async function GET(req: Request) {
   if (op === "status") {
     const p = await load();
     // Self-heal: if a run looks stalled (no progress for 40s), kick the next chunk.
-    if (p && p.state === "running" && Date.now() - Date.parse(p.updatedAt) > 40000) { chain(url, p.day); return NextResponse.json({ ...p, kicked: true }); }
-    return NextResponse.json(p);
+    if (p && p.state === "running" && Date.now() - Date.parse(p.updatedAt) > 40000) { chain(url, p.day); return NextResponse.json({ ...p, log: p.log.slice(-1), kicked: true }); }
+    return NextResponse.json(p ? { ...p, log: p.log.slice(-1) } : p);
   }
 
   if (op === "start") {
