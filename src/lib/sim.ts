@@ -7,7 +7,7 @@ import { snapshotTask } from "@/lib/automations/snapshot";
 
 /** Team simulation. Everything it creates is tagged (users `sim_*`, projects "Sim: ...") so wipeSimulation() can remove it. */
 const DAY = 86400000;
-export const SIM_DAYS = 365;
+export const SIM_DAYS = 730; // two years ending today
 const PRODUCT = ["Login page redesign", "Export to CSV", "Onboarding emails", "Pricing page copy", "Push opt-in", "Partner landing page", "Weekly report automation", "Referral campaign", "Checkout UX test", "Settings cleanup", "Search relevance", "Invoice PDF", "Dark mode", "SSO rollout", "Audit log"];
 const TICKETS = ["SendPIN Issue", "VerifyPIN Issue", "Callback timeout", "Billing mismatch", "Portal login error"];
 const OPS = ["Orange", "Ooredoo", "Vodafone", "Zain", "Etisalat"];
@@ -23,12 +23,12 @@ function rng(seed: number) {
 }
 
 const PM = "sim_pm";
-const MEMBERS = ["sim_m0", "sim_m1", "sim_m2", "sim_m3", "sim_m4"];
+const SIM_MEMBERS = ["sim_m0", "sim_m1", "sim_m2", "sim_m3", "sim_m4"];
 const NAMES = ["Sim Ashmawy", "Sim ElSawaf", "Sim Mostafa", "Sim Ahmed", "Sim Mahmoud"];
 
 export async function simSetup() {
   await db.insert(user).values([{ id: PM, name: "Sim PM", email: "sim_pm@sim.invalid", emailVerified: false, role: "member" as const },
-    ...MEMBERS.map((id, i) => ({ id, name: NAMES[i], email: `${id}@sim.invalid`, emailVerified: false, role: "member" as const }))]).onConflictDoNothing();
+    ...SIM_MEMBERS.map((id, i) => ({ id, name: NAMES[i], email: `${id}@sim.invalid`, emailVerified: false, role: "member" as const }))]).onConflictDoNothing();
   const have = await db.select({ id: projects.id, name: projects.name }).from(projects).where(sql`${projects.name} like 'Sim: %'`);
   const ensure = async (name: string) => have.find((p) => p.name === name)?.id ?? (await db.insert(projects).values({ name, createdBy: PM }).returning({ id: projects.id }))[0].id;
   return { p1: await ensure("Sim: Website relaunch"), p2: await ensure("Sim: Agent support") };
@@ -37,6 +37,9 @@ export async function simSetup() {
 /** Simulate days [from, to) of a SIM_DAYS-day year ending today. */
 export async function simulateDays(from: number, to: number) {
   const { p1, p2 } = await simSetup();
+  // Real signed-up people (e.g. the admin) join the team too, so My tasks is not empty.
+  const real = await db.select({ id: user.id }).from(user).where(sql`${user.id} not like 'sim\\_%' and ${user.id} not like 'ph\\_%'`);
+  const MEMBERS = [...SIM_MEMBERS, ...real.map((r) => r.id)];
   const opts = await db.select().from(taskOptions);
   const of = (k: string) => opts.filter((o) => o.kind === k);
   const end = Date.now();
@@ -128,16 +131,26 @@ export async function simulateDays(from: number, to: number) {
   return out;
 }
 
-/** Roadmap items (quarters) for the sim projects, linked to sim tasks. */
+/** Roadmap items per calendar quarter for each sim project, linked to the tasks created then. */
 export async function simRoadmap() {
   const { p1, p2 } = await simSetup();
-  const year = new Date().getUTCFullYear();
+  const now = new Date();
+  const y0 = new Date(now.getTime() - (SIM_DAYS - 1) * DAY).getUTCFullYear();
+  const curQ = Math.floor(now.getUTCMonth() / 3) + 1;
   for (const [pid, pname] of [[p1, "Website relaunch"], [p2, "Agent support"]] as const) {
-    const t = await db.select({ id: tasks.id }).from(tasks).where(and(eq(tasks.projectId, pid), isNull(tasks.parentId))).orderBy(sql`random()`).limit(160);
-    for (let qn = 1; qn <= 4; qn++) {
-      const [item] = await db.insert(roadmapItems).values({ projectId: pid, title: `Sim ${pname}: Q${qn} goals`, periodType: "quarter", year, period: qn, status: qn < 4 ? "done" : "active", createdBy: PM }).returning();
-      const ids = t.slice((qn - 1) * 40, qn * 40);
-      if (ids.length) await db.insert(roadmapItemTasks).values(ids.map((x) => ({ itemId: item.id, taskId: x.id }))).onConflictDoNothing();
+    for (let year = y0; year <= now.getUTCFullYear(); year++) {
+      for (let qn = 1; qn <= 4; qn++) {
+        const from = new Date(Date.UTC(year, (qn - 1) * 3, 1)), to = new Date(Date.UTC(year, qn * 3, 1));
+        const t = await db.select({ id: tasks.id }).from(tasks)
+          .where(and(eq(tasks.projectId, pid), isNull(tasks.parentId), sql`${tasks.createdAt} >= ${from} and ${tasks.createdAt} < ${to}`)).orderBy(sql`random()`).limit(40);
+        if (!t.length) continue;
+        const past = to <= now, current = from <= now && now < to;
+        const [item] = await db.insert(roadmapItems).values({
+          projectId: pid, title: `Sim ${pname}: Q${qn} ${year} goals`, periodType: "quarter", year, period: qn,
+          status: past ? "done" : current && qn === curQ ? "active" : "planned", createdBy: PM,
+        }).returning();
+        await db.insert(roadmapItemTasks).values(t.map((x) => ({ itemId: item.id, taskId: x.id }))).onConflictDoNothing();
+      }
     }
   }
 }

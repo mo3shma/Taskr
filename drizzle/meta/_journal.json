@@ -78,6 +78,13 @@
       "when": 1796969000000,
       "tag": "0010_automation_verified",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796969500000,
+      "tag": "0011_maintenance_backups",
+      "breakpoints": true
     }
   ]
 }
