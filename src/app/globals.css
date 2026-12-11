@@ -142,3 +142,32 @@ main .max-w-2xl, main .max-w-3xl, main .max-w-4xl, main .max-w-5xl, main .max-w-
 .comment-md th, .comment-md td { border: 1px solid color-mix(in srgb, currentColor 22%, transparent); padding: 0.2rem 0.5rem; text-align: left; vertical-align: top; }
 .comment-md th { background: color-mix(in srgb, currentColor 7%, transparent); font-weight: 600; }
 .comment-md code { background: color-mix(in srgb, currentColor 9%, transparent); border-radius: 3px; padding: 0 0.25rem; font-size: 0.9em; }
+
+/* ---------- Optional "ARPU+" look (from the ARPU+ Campaign Dashboard): rounded cards, periwinkle numbers, mint/pink accents, Lato ---------- */
+html[data-skin="arpu"] {
+  --bg: #E4E8F3; --side: #EFF2F9; --card: #EFF2F9; --ink: #1E1E1E; --muted: #4A5163; --line: #C5CDE3; --accent: #D6DDF1;
+  --pink: #F3CFDD; --blue: #D6DDF1; --green: #C9EBDB; --orange: #F0E0BA; --primary: #2F54D9;
+  --shadow: 0 2px 10px rgba(54, 96, 250, 0.12);
+  --skin-num: #2F54D9; --skin-head: #2F54D9;
+}
+html[data-skin="arpu"].dark {
+  --bg: #0E1220; --side: #0B0F1B; --card: #161C31; --ink: #E8ECFA; --muted: #AEB7D4; --line: #2C3659; --accent: #222B4A;
+  --pink: #3A1E2C; --blue: #1D2750; --green: #17302A; --orange: #3A2F17; --primary: #8FA8FF;
+  --shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
+  --skin-num: #8FA8FF; --skin-head: #8FA8FF;
+}
+html[data-skin="arpu"] body, html[data-skin="arpu"] button, html[data-skin="arpu"] input, html[data-skin="arpu"] select, html[data-skin="arpu"] textarea {
+  font-family: "Lato", ui-sans-serif, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+}
+html[data-skin="arpu"] .brut-card { border-radius: 22px; border-color: transparent; }
+html[data-skin="arpu"] .brut-flat, html[data-skin="arpu"] .brut-btn { border-radius: 12px; }
+html[data-skin="arpu"] .brut-btn { font-weight: 700; color: #fff; }
+html[data-skin="arpu"].dark .brut-btn { color: #0E1220; }
+html[data-skin="arpu"] .brut-btn:hover { filter: brightness(0.92); background: var(--primary); }
+html[data-skin="arpu"] input, html[data-skin="arpu"] select, html[data-skin="arpu"] textarea, html[data-skin="arpu"] .border-2 { border-radius: 12px; }
+html[data-skin="arpu"] main h1 { color: var(--skin-head); text-transform: uppercase; font-weight: 900; letter-spacing: 0.01em; display: inline-block; padding-bottom: 4px; border-bottom: 5px solid var(--skin-head); }
+html[data-skin="arpu"] .text-3xl, html[data-skin="arpu"] .text-2xl.font-bold:not(h1) { color: var(--skin-num) !important; font-weight: 900; }
+html[data-skin="arpu"] aside { border-color: var(--line); }
+html[data-skin="arpu"] .font-mono.uppercase { font-weight: 700; }
+html[data-skin="arpu"] :focus-visible { outline-color: var(--primary); }
+html[data-skin="arpu"] .bg-accent { background: var(--accent); }

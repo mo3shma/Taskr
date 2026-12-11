@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
 import { SignOut } from "./sign-out";
 import { BoardSwitcher, type BoardOpt } from "./board-switcher";
 import { Motion } from "./motion";
 import {
-  KanbanSquare, List, FolderKanban, Menu, UserRound, CalendarDays, BarChart3, Sparkles, Route, Users, PanelLeftClose, PanelLeftOpen, Sun, Moon, Bell, Zap, UserCog,
+  KanbanSquare, List, FolderKanban, Menu, UserRound, CalendarDays, BarChart3, Sparkles, Route, Users, PanelLeftClose, PanelLeftOpen, Sun, Moon, Bell, Zap, UserCog, Palette,
 } from "lucide-react";
 
 const nav = [
@@ -55,6 +55,26 @@ export function ThemeToggle({ collapsed }: { collapsed?: boolean }) {
     >
       {dark ? <Sun size={20} /> : <Moon size={20} />}
       {!collapsed && <span>{dark ? "Light mode" : "Dark mode"}</span>}
+    </button>
+  );
+}
+
+export function SkinToggle({ collapsed }: { collapsed?: boolean }) {
+  const mounted = useMounted();
+  const [arpu, setArpu] = useState(() => typeof document !== "undefined" && document.documentElement.dataset.skin === "arpu");
+  const on = mounted && arpu;
+  return (
+    <button
+      className="flex min-h-8 w-full items-center gap-2.5 rounded-md px-2 text-sm font-medium text-muted hover:bg-accent"
+      onClick={() => {
+        const next = !on;
+        setArpu(next);
+        localStorage.setItem("taskr-skin", next ? "arpu" : "classic");
+        if (next) document.documentElement.dataset.skin = "arpu"; else delete document.documentElement.dataset.skin;
+      }}
+      aria-label="Switch look" title="Try the ARPU+ look"
+    >
+      <Palette size={20} />{!collapsed && <span>{on ? "Classic look" : "ARPU+ look"}</span>}
     </button>
   );
 }
@@ -115,6 +135,7 @@ export function AppShell({ children, isAdmin = false, unread = 0, boards = [], c
           <UserCog size={20} />{!collapsed && <span>My profile</span>}
         </Link>
         <ThemeToggle collapsed={collapsed} />
+        <SkinToggle collapsed={collapsed} />
         <SignOut collapsed={collapsed} />
       </aside>
 
