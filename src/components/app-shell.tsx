@@ -4,16 +4,20 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
+import { SignOut } from "./sign-out";
 import {
-  KanbanSquare, List, FolderKanban, Menu, UserRound, PanelLeftClose, PanelLeftOpen, Sun, Moon,
+  KanbanSquare, List, FolderKanban, Menu, UserRound, CalendarDays, BarChart3, Users, PanelLeftClose, PanelLeftOpen, Sun, Moon,
 } from "lucide-react";
 
 const nav = [
   { href: "/me", label: "My tasks", icon: UserRound },
   { href: "/board", label: "Board", icon: KanbanSquare },
   { href: "/list", label: "List", icon: List },
+  { href: "/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/projects", label: "Projects", icon: FolderKanban },
+  { href: "/stats", label: "Stats", icon: BarChart3 },
 ];
+const mobileNav = [nav[0], nav[1], nav[2], nav[4]];
 
 const noop = () => () => {};
 function useMounted() {
@@ -34,7 +38,7 @@ function useCollapsed() {
   return [value, toggle] as const;
 }
 
-function ThemeToggle({ collapsed }: { collapsed?: boolean }) {
+export function ThemeToggle({ collapsed }: { collapsed?: boolean }) {
   const { resolvedTheme, setTheme } = useTheme();
   const mounted = useMounted();
   const dark = mounted && resolvedTheme === "dark";
@@ -51,7 +55,7 @@ function ThemeToggle({ collapsed }: { collapsed?: boolean }) {
   );
 }
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({ children, isAdmin = false }: { children: React.ReactNode; isAdmin?: boolean }) {
   const path = usePathname();
   const [collapsed, toggle] = useCollapsed();
 
@@ -88,7 +92,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             );
           })}
         </nav>
+        {isAdmin && (
+          <Link href="/admin" title="Users and invites" aria-label="Users and invites" className="brut-card flex min-h-12 items-center gap-3 px-3 font-bold">
+            <Users size={20} />{!collapsed && <span>Users</span>}
+          </Link>
+        )}
         <ThemeToggle collapsed={collapsed} />
+        <SignOut collapsed={collapsed} />
       </aside>
 
       <main className="min-w-0 flex-1 p-4 pb-24 md:p-8 md:pb-8">{children}</main>
@@ -97,7 +107,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         className="fixed inset-x-0 bottom-0 z-10 grid h-16 grid-cols-5 border-t-2 border-ink bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
         aria-label="Primary"
       >
-        {[...nav, { href: "/menu", label: "Menu", icon: Menu }].map(({ href, label, icon: Icon }) => {
+        {[...mobileNav, { href: "/menu", label: "Menu", icon: Menu }].map(({ href, label, icon: Icon }) => {
           const active = path.startsWith(href);
           return (
             <Link

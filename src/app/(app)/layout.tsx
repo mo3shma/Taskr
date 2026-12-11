@@ -4,6 +4,6 @@ import { requireUser } from "@/lib/session";
 export const dynamic = "force-dynamic";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  await requireUser();
-  return <AppShell>{children}</AppShell>;
+  const u = await requireUser();
+  return <AppShell isAdmin={(u as { role?: string }).role === "admin"}>{children}</AppShell>;
 }

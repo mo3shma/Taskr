@@ -25,8 +25,9 @@ export default async function BoardPage() {
     })
     .from(tasks)
     .leftJoin(projects, eq(projects.id, tasks.projectId))
-    .where(and(sql`${tasks.parentId} is null`))
-    .orderBy(asc(tasks.position));
+    .where(and(sql`${tasks.parentId} is null`, sql`(${tasks.status} <> 'done' or coalesce(${tasks.completedAt}, ${tasks.updatedAt}) > now() - interval '30 days')`))
+    .orderBy(asc(tasks.position))
+    .limit(1500);
 
   const today = new Date().toISOString().slice(0, 10);
   const data: BoardTask[] = rows.map((r) => {
