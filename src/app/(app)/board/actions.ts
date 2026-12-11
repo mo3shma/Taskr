@@ -5,6 +5,8 @@ import { eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { tasks, activity } from "@/db/schema";
+import { emitChange } from "@/lib/automations/engine";
+import { snapshotTask } from "@/lib/automations/snapshot";
 import { requireEditor } from "@/lib/permissions";
 
 const section = z.enum([
@@ -24,6 +26,8 @@ export async function createTask(input: { title: string; section: z.infer<typeof
     .values({ title: data.title, section: data.section === "none" ? null : data.section, position: Number(max) + 1000, createdBy: user.id })
     .returning({ id: tasks.id });
   await db.insert(activity).values({ taskId: t.id, userId: user.id, action: "created" });
+  const created = await snapshotTask(t.id);
+  if (created) await emitChange(null, created, { actorId: user.id });
   revalidatePath("/board");
   return t.id;
 }
@@ -33,6 +37,7 @@ export async function moveTask(input: { id: string; section: z.infer<typeof sect
   const d = z.object({ id: z.uuid(), section: section.or(z.literal("none")), position: z.number().finite() }).parse(input);
   const target = d.section === "none" ? null : d.section;
   const [before] = await db.select({ section: tasks.section }).from(tasks).where(eq(tasks.id, d.id));
+  const snapBefore = await snapshotTask(d.id);
   await db
     .update(tasks)
     .set({
@@ -47,6 +52,10 @@ export async function moveTask(input: { id: string; section: z.infer<typeof sect
     await db.insert(activity).values({
       taskId: d.id, userId: user.id, action: "moved", diff: { from: before.section, to: target },
     });
+  }
+  if (snapBefore && before && before.section !== target) {
+    const snapAfter = await snapshotTask(d.id);
+    if (snapAfter) await emitChange(snapBefore, snapAfter, { actorId: user.id });
   }
   revalidatePath("/board");
 }

@@ -7,6 +7,8 @@ import { z } from "zod";
 import { db } from "@/db";
 import { activity, attachments, comments, taskAssignees, taskDependencies, tasks } from "@/db/schema";
 import { requireEditor } from "@/lib/permissions";
+import { emitChange, emitSimple } from "@/lib/automations/engine";
+import { snapshotTask } from "@/lib/automations/snapshot";
 import { parseTaskForm, resolveProject, saveRelations, taskValues } from "./save";
 
 export async function createTaskFull(formData: FormData) {
@@ -19,6 +21,8 @@ export async function createTaskFull(formData: FormData) {
     .returning({ id: tasks.id });
   await saveRelations(t.id, rel);
   await db.insert(activity).values({ taskId: t.id, userId: user.id, action: "created" });
+  const created = await snapshotTask(t.id);
+  if (created) await emitChange(null, created, { actorId: user.id });
   revalidatePath("/board");
   redirect(`/tasks/${t.id}`);
 }
@@ -28,9 +32,12 @@ export async function updateTask(formData: FormData) {
   const id = z.uuid().parse(formData.get("id"));
   const { base, ...rel } = parseTaskForm(formData);
   const projectId = await resolveProject(base, user.id);
+  const before = await snapshotTask(id);
   await db.update(tasks).set({ ...taskValues(base, projectId), updatedAt: new Date() }).where(eq(tasks.id, id));
   await saveRelations(id, rel);
   await db.insert(activity).values({ taskId: id, userId: user.id, action: "updated" });
+  const after = await snapshotTask(id);
+  if (before && after) await emitChange(before, after, { actorId: user.id });
   revalidatePath("/board");
   revalidatePath(`/tasks/${id}`);
 }
@@ -61,6 +68,8 @@ export async function addSubtask(formData: FormData) {
   if (assignee) await db.insert(taskAssignees).values({ taskId: t.id, userId: assignee, role: "assignee" }).onConflictDoNothing();
   await db.insert(activity).values({ taskId: t.id, userId: user.id, action: "created" });
   await db.insert(activity).values({ taskId: parentId, userId: user.id, action: `added sub-task "${title.slice(0, 80)}"` });
+  const createdSub = await snapshotTask(t.id);
+  if (createdSub) await emitChange(null, createdSub, { actorId: user.id });
   revalidatePath(`/tasks/${parentId}`);
 }
 
@@ -71,8 +80,11 @@ export async function toggleSubtask(formData: FormData) {
   const [t] = await db.select({ status: tasks.status }).from(tasks).where(and(eq(tasks.id, id), eq(tasks.parentId, parentId)));
   if (!t) return;
   const done = t.status === "done";
+  const before = await snapshotTask(id);
   await db.update(tasks).set({ status: done ? "not_started" : "done", completedAt: done ? null : new Date(), updatedAt: new Date() }).where(eq(tasks.id, id));
   await db.insert(activity).values({ taskId: id, userId: user.id, action: done ? "reopened" : "marked done" });
+  const after = await snapshotTask(id);
+  if (before && after) await emitChange(before, after, { actorId: user.id });
   revalidatePath(`/tasks/${parentId}`);
 }
 
@@ -82,6 +94,7 @@ export async function addComment(formData: FormData) {
   const body = z.string().trim().min(1).max(5000).parse(formData.get("body"));
   await db.insert(comments).values({ taskId, userId: user.id, body });
   await db.insert(activity).values({ taskId, userId: user.id, action: "commented" });
+  await emitSimple("comment_added", taskId, user.id);
   revalidatePath(`/tasks/${taskId}`);
 }
 
