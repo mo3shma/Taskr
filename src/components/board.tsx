@@ -87,9 +87,9 @@ function Column({
     <section
       ref={setSortRef}
       style={{ transform: CSS.Translate.toString(transform), transition, opacity: isDragging ? 0.6 : 1, zIndex: isDragging ? 20 : undefined }}
-      className={`flex shrink-0 flex-col gap-2 ${className ?? ""}`} aria-label={section.label}
+      className={`flex shrink-0 flex-col gap-2 md:max-h-full md:overflow-y-auto md:pr-1 ${className ?? ""}`} aria-label={section.label}
     >
-      <header className="group flex items-center justify-between rounded-md px-2 py-1.5" style={{ background: section.color }}>
+      <header className="group sticky top-0 z-10 flex items-center justify-between rounded-md px-2 py-1.5" style={{ background: section.color }}>
         <div className="flex min-w-0 items-center gap-1">
           {canEdit && (
             <button type="button" aria-label={`Drag to move the ${section.label} section`} title="Drag to reorder sections" {...attributes} {...listeners}
@@ -159,25 +159,21 @@ export function Board({
   const [tab, setTab] = useState<BoardSection>("sprint_backlog");
   const [toast, setToast] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
-  const sliderRef = useRef<HTMLDivElement>(null);
-  const [trackW, setTrackW] = useState(0);
-  const [overflows, setOverflows] = useState(false);
-  function syncScroll(from: "board" | "bar") {
-    const a = scrollRef.current, b = sliderRef.current;
-    if (!a || !b) return;
-    if (from === "board" && b.scrollLeft !== a.scrollLeft) b.scrollLeft = a.scrollLeft;
-    if (from === "bar" && a.scrollLeft !== b.scrollLeft) a.scrollLeft = b.scrollLeft;
-  }
+  // On desktop the board fills the rest of the screen: columns scroll up and down inside it, and the board's own
+  // plain scrollbar sits at the bottom of the screen for sideways scrolling.
   useEffect(() => {
-    const a = scrollRef.current;
-    if (!a) return;
-    const measure = () => { setTrackW(a.scrollWidth); setOverflows(a.scrollWidth > a.clientWidth + 1); };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(a);
-    Array.from(a.children).forEach((c) => ro.observe(c));
-    return () => ro.disconnect();
-  });
+    const fit = () => {
+      const el = scrollRef.current;
+      if (!el) return;
+      if (window.matchMedia("(min-width: 768px)").matches) el.style.height = `${Math.max(320, window.innerHeight - el.getBoundingClientRect().top - 40)}px`;
+      else el.style.height = "";
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    const ro = new ResizeObserver(fit);
+    if (scrollRef.current?.parentElement) ro.observe(scrollRef.current.parentElement);
+    return () => { window.removeEventListener("resize", fit); ro.disconnect(); };
+  }, []);
   const [hideDone, setHideDone] = useState(true);
   const [mine, setMine] = useState(false);
   const [who, setWho] = useState("");
@@ -335,7 +331,7 @@ export function Board({
       {toast && <div role="status" className="fixed bottom-4 left-1/2 z-50 max-w-[90vw] -translate-x-1/2 rounded-lg bg-[#111] px-4 py-2 text-sm text-white shadow-lg">{toast}</div>}
       <DndContext sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragEnd={onDragEnd}>
         <SortableContext items={order.map((v) => `sec:${v}`)} strategy={horizontalListSortingStrategy}>
-        <div ref={scrollRef} onScroll={() => syncScroll("board")} className="flex gap-4 md:overflow-x-auto md:pb-2 md:[scrollbar-width:none] md:[&::-webkit-scrollbar]:hidden">
+        <div ref={scrollRef} className="flex gap-4 md:overflow-x-auto md:overflow-y-hidden">
           {cols.map((s) => (
             <Column
               key={s.value} section={s} tasks={shown(s.value)} canEdit={canEdit} onAdd={onAdd} onStatus={onStatus}
@@ -344,13 +340,6 @@ export function Board({
           ))}
         </div>
         </SortableContext>
-        {/* A normal browser scrollbar (same look as the page's vertical one), kept at the bottom of the screen and linked to the columns */}
-        <div
-          ref={sliderRef} onScroll={() => syncScroll("bar")} aria-label="Scroll board sideways"
-          className={`sticky bottom-0 z-30 hidden overflow-x-scroll overflow-y-hidden bg-bg ${overflows ? "md:block" : ""}`}
-        >
-          <div style={{ width: trackW, height: 1 }} />
-        </div>
         <DragOverlay>
           {active && <div className="brut-card rotate-1 p-3 font-medium shadow-xl">{active.title}</div>}
         </DragOverlay>
