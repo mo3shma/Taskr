@@ -2,6 +2,7 @@ import {
   pgTable, pgEnum, text, timestamp, boolean, integer, doublePrecision, date, jsonb, primaryKey, uuid, uniqueIndex, index,
 } from "drizzle-orm/pg-core";
 
+import { sql } from "drizzle-orm";
 // ---------- Enums ----------
 export const roleEnum = pgEnum("role", ["admin", "member", "viewer"]);
 export const sectionEnum = pgEnum("section", [
@@ -215,3 +216,46 @@ export const placeholderClaims = pgTable("placeholder_claims", {
   realEmail: text("real_email"),
   notionUserId: text("notion_user_id").notNull(),
 }, (t) => [index("placeholder_claims_email_idx").on(t.realEmail)]);
+
+// ---------- Automations ----------
+export const automations = pgTable("automations", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  description: text("description"),
+  enabled: boolean("enabled").notNull().default(false),
+  // { type, field?, to?, days?, every?, weekday?, mode? }
+  trigger: jsonb("trigger").notNull(),
+  // { op: "and" | "or", rules: [{ field, cmp, value }] }
+  conditions: jsonb("conditions").notNull().default(sql`'{"op":"and","rules":[]}'::jsonb`),
+  // [{ type, ...params }]
+  actions: jsonb("actions").notNull().default(sql`'[]'::jsonb`),
+  templateKey: text("template_key"),
+  runCount: integer("run_count").notNull().default(0),
+  lastRunAt: timestamp("last_run_at"),
+  createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (t) => [uniqueIndex("automations_template_key").on(t.templateKey)]);
+
+export const automationRuns = pgTable("automation_runs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  automationId: uuid("automation_id").notNull().references(() => automations.id, { onDelete: "cascade" }),
+  taskId: uuid("task_id").references(() => tasks.id, { onDelete: "set null" }),
+  status: text("status").notNull(), // ok | error | skipped | dry
+  detail: text("detail"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (t) => [index("automation_runs_auto_idx").on(t.automationId, t.createdAt), index("automation_runs_task_idx").on(t.taskId)]);
+
+export const notifications = pgTable("notifications", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  taskId: uuid("task_id").references(() => tasks.id, { onDelete: "cascade" }),
+  message: text("message").notNull(),
+  readAt: timestamp("read_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (t) => [index("notifications_user_idx").on(t.userId, t.readAt)]);
+
+export const appSettings = pgTable("app_settings", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+});

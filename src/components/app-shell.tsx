@@ -6,7 +6,7 @@ import { useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
 import { SignOut } from "./sign-out";
 import {
-  KanbanSquare, List, FolderKanban, Menu, UserRound, CalendarDays, BarChart3, Sparkles, Route, Users, PanelLeftClose, PanelLeftOpen, Sun, Moon,
+  KanbanSquare, List, FolderKanban, Menu, UserRound, CalendarDays, BarChart3, Sparkles, Route, Users, PanelLeftClose, PanelLeftOpen, Sun, Moon, Bell, Zap,
 } from "lucide-react";
 
 const nav = [
@@ -57,7 +57,7 @@ export function ThemeToggle({ collapsed }: { collapsed?: boolean }) {
   );
 }
 
-export function AppShell({ children, isAdmin = false }: { children: React.ReactNode; isAdmin?: boolean }) {
+export function AppShell({ children, isAdmin = false, unread = 0 }: { children: React.ReactNode; isAdmin?: boolean; unread?: number }) {
   const path = usePathname();
   const [collapsed, toggle] = useCollapsed();
 
@@ -94,6 +94,15 @@ export function AppShell({ children, isAdmin = false }: { children: React.ReactN
             );
           })}
         </nav>
+        <Link href="/notifications" title="Notifications" aria-label="Notifications" className="brut-flat flex min-h-9 items-center gap-3 px-3 text-sm font-semibold">
+          <Bell size={20} />{!collapsed && <span>Notifications</span>}
+          {unread > 0 && <span className="ml-auto bg-accent px-1.5 text-xs font-bold text-[#111]">{unread > 99 ? "99+" : unread}</span>}
+        </Link>
+        {isAdmin && (
+          <Link href="/automations" title="Automations" aria-label="Automations" className="brut-flat flex min-h-9 items-center gap-3 px-3 text-sm font-semibold">
+            <Zap size={20} />{!collapsed && <span>Automations</span>}
+          </Link>
+        )}
         {isAdmin && (
           <Link href="/admin" title="Users and invites" aria-label="Users and invites" className="brut-flat flex min-h-9 items-center gap-3 px-3 text-sm font-semibold">
             <Users size={20} />{!collapsed && <span>Users</span>}
@@ -119,7 +128,7 @@ export function AppShell({ children, isAdmin = false }: { children: React.ReactN
               className={`flex flex-col items-center justify-center gap-0.5 text-xs font-bold ${active ? "bg-accent text-[#111]" : ""}`}
             >
               <Icon size={22} />
-              {label}
+              {label}{href === "/menu" && unread > 0 ? ` (${unread})` : ""}
             </Link>
           );
         })}
