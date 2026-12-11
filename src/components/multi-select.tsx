@@ -13,8 +13,11 @@ function initials(name: string) {
 const TONES: Record<string, string> = { blue: "var(--blue)", pink: "var(--pink)", green: "var(--green)", orange: "var(--orange)", accent: "var(--accent)" };
 
 export function MultiSelect({
-  name, items, selected, disabled = false, placeholder = "Select…", avatars = false, tone = "accent",
-}: { name: string; items: Item[]; selected: string[]; disabled?: boolean; placeholder?: string; avatars?: boolean; tone?: keyof typeof TONES }) {
+  name, items: itemsProp, selected, disabled = false, placeholder = "Select…", avatars = false, tone = "accent", onCreate,
+}: { name: string; items: Item[]; selected: string[]; disabled?: boolean; placeholder?: string; avatars?: boolean; tone?: keyof typeof TONES; onCreate?: (name: string) => Promise<Item | null> }) {
+  const [created, setCreated] = useState<Item[]>([]);
+  const [busy, setBusy] = useState(false);
+  const items = useMemo(() => [...itemsProp, ...created.filter((c) => !itemsProp.some((i) => i.id === c.id))], [itemsProp, created]);
   const [value, setValue] = useState<string[]>(selected);
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
@@ -40,6 +43,16 @@ export function MultiSelect({
     if (first.current) { first.current = false; return; }
     root.current?.dispatchEvent(new CustomEvent("autosave", { bubbles: true }));
   }, [value]);
+  const typed = q.trim();
+  const canCreate = !!onCreate && !disabled && typed.length > 0 && !items.some((i) => i.name.toLowerCase() === typed.toLowerCase());
+  async function create() {
+    if (!onCreate || busy) return;
+    setBusy(true);
+    try {
+      const it = await onCreate(typed);
+      if (it) { setCreated((c) => [...c, it]); setValue((v) => (v.includes(it.id) ? v : [...v, it.id])); setQ(""); }
+    } finally { setBusy(false); }
+  }
   const toggle = (id: string) => setValue((v) => (v.includes(id) ? v.filter((x) => x !== id) : [...v, id]));
 
   const Badge = ({ n }: { n: string }) =>
@@ -78,11 +91,18 @@ export function MultiSelect({
       {open && (
         <div className="absolute left-0 top-full z-30 mt-1 w-72 max-w-[85vw] rounded-md border border-ink bg-card shadow-lg">
           <input
-            autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search…"
+            autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && canCreate) { e.preventDefault(); void create(); } }} placeholder={onCreate ? "Search or type a new name…" : "Search…"}
             className="min-h-9 w-full rounded-t-md border-b border-ink bg-card px-2 text-sm outline-none"
           />
           <ul role="listbox" aria-multiselectable className="max-h-56 overflow-y-auto">
-            {filtered.length === 0 && <li className="px-2 py-2 text-xs text-muted">No matches</li>}
+            {filtered.length === 0 && !canCreate && <li className="px-2 py-2 text-xs text-muted">No matches</li>}
+            {canCreate && (
+              <li>
+                <button type="button" disabled={busy} onClick={create} className="flex min-h-9 w-full items-center gap-2 px-2 text-left text-sm font-semibold hover:bg-accent hover:text-[#111] disabled:opacity-60">
+                  + Create “{typed}”
+                </button>
+              </li>
+            )}
             {filtered.map((i) => {
               const on = value.includes(i.id);
               return (

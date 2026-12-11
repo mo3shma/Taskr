@@ -4,7 +4,8 @@ import {
 import { AiFill } from "./ai-fill";
 import { AutoSaveForm } from "./autosave-form";
 import { MultiSelect } from "./multi-select";
-import { PillSelect, TitleInput } from "./task-inputs";
+import { CreatableSelect, PillSelect, TitleInput } from "./task-inputs";
+import { createOption, createProjectOption, createSectionOption } from "@/app/(app)/options/actions";
 import { PRIORITIES, STATUSES, TASK_TYPES, TRIAGE, type Option } from "@/lib/tasks";
 
 type Person = { id: string; name: string };
@@ -69,23 +70,20 @@ export function TaskForm({
 
       <div className="grid gap-0.5">
         <Row icon={User} label="Assignee"><MultiSelect name="assignees" items={pick(values.assignees ?? [])} selected={values.assignees ?? []} disabled={readOnly} avatars placeholder="Empty" /></Row>
-        <Row icon={ListFilter} label="Label"><MultiSelect name="options" tone="pink" items={of("label")} selected={sel} disabled={readOnly} placeholder="Empty" /></Row>
-        <Row icon={Globe} label="Geographic Region"><MultiSelect name="options" tone="orange" items={of("region")} selected={sel} disabled={readOnly} placeholder="Empty" /></Row>
+        <Row icon={ListFilter} label="Label"><MultiSelect name="options" tone="pink" items={of("label")} selected={sel} disabled={readOnly} placeholder="Empty" onCreate={createOption.bind(null, "label")} /></Row>
+        <Row icon={Globe} label="Geographic Region"><MultiSelect name="options" tone="orange" items={of("region")} selected={sel} disabled={readOnly} placeholder="Empty" onCreate={createOption.bind(null, "region")} /></Row>
         <Row icon={CircleDashed} label="Completed?">
           <PillSelect name="status" defaultValue={values.status ?? "not_started"} disabled={readOnly} options={STATUSES.map((s) => ({ value: s.value, label: s.label, color: statusColor[s.value] }))} />
         </Row>
         <Row icon={ChevronRight} label="Section">
-          <PillSelect name="section" defaultValue={values.section === undefined ? "product_backlog" : (values.section ?? "")} disabled={readOnly} options={sectionOpts} />
+          <CreatableSelect pill name="section" defaultValue={values.section === undefined ? (sections.find((s) => s.value === "product_backlog") ?? sections[0])?.value ?? "" : (values.section ?? "")} disabled={readOnly} options={sectionOpts} onCreate={createSectionOption} createLabel="+ New section…" />
         </Row>
-        <Row icon={Scale} label="Task Weight"><MultiSelect name="options" tone="orange" items={of("weight")} selected={sel} disabled={readOnly} placeholder="Empty" /></Row>
+        <Row icon={Scale} label="Task Weight"><MultiSelect name="options" tone="orange" items={of("weight")} selected={sel} disabled={readOnly} placeholder="Empty" onCreate={createOption.bind(null, "weight")} /></Row>
         <Row icon={CalendarDays} label="Due">
           <input name="dueEnd" type="date" defaultValue={values.dueEnd ?? ""} disabled={readOnly} className={dateCtl} aria-label="Due date" />
         </Row>
         <Row icon={Target} label="Project">
-          <select name="projectId" defaultValue={values.projectId ?? ""} disabled={readOnly} className={`${ctl} !w-auto max-w-full font-medium`} aria-label="Project">
-            <option value="">Empty</option>
-            {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
+          <CreatableSelect name="projectId" defaultValue={values.projectId ?? ""} disabled={readOnly} emptyLabel="Empty" options={projects.map((p) => ({ value: p.id, label: p.name }))} onCreate={createProjectOption} createLabel="+ New project…" />
         </Row>
         {!isNew && <Row icon={Clock} label="Created time"><span className="px-1.5 text-sm">{fmt(values.createdAt)}</span></Row>}
         {!isNew && <Row icon={Clock} label="Last edited time"><span className="px-1.5 text-sm">{fmt(values.updatedAt)}</span></Row>}
@@ -97,7 +95,7 @@ export function TaskForm({
           </summary>
           <div className="mt-1 grid gap-0.5">
             <Row icon={Users} label="Collaborators"><MultiSelect name="collaborators" items={pick(values.collaborators ?? [])} selected={values.collaborators ?? []} disabled={readOnly} avatars placeholder="Empty" /></Row>
-            <Row icon={Hash} label="Tags"><MultiSelect name="options" tone="blue" items={of("tag")} selected={sel} disabled={readOnly} placeholder="Empty" /></Row>
+            <Row icon={Hash} label="Tags"><MultiSelect name="options" tone="blue" items={of("tag")} selected={sel} disabled={readOnly} placeholder="Empty" onCreate={createOption.bind(null, "tag")} /></Row>
             <Row icon={Flag} label="Priority">
               <PillSelect name="priority" defaultValue={values.priority ?? "medium"} disabled={readOnly} options={PRIORITIES.map((s) => ({ value: s.value, label: s.label, color: prioColor[s.value] }))} />
             </Row>
