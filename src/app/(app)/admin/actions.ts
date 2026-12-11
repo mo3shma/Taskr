@@ -34,7 +34,7 @@ export async function runNotionImport(): Promise<{ ok: boolean; text: string }> 
     revalidatePath("/", "layout");
     return {
       ok: true,
-      text: `Imported ${r.tasks} tasks (${r.subtasks} sub-tasks), skipped ${r.skippedExisting} already imported. ${r.projects} projects, ${r.options} options, ${r.people} people (${r.placeholders} new placeholder members, no emails sent).`,
+      text: `Imported ${r.tasks} tasks (${r.subtasks} sub-tasks), skipped ${r.skippedExisting} already imported. ${r.projects} projects (${r.linkedToProjects} existing tasks newly linked), ${r.options} options, ${r.people} people (${r.placeholders} new placeholder members, no emails sent).`,
     };
   } catch (e) {
     return { ok: false, text: e instanceof Error ? e.message : "Import failed" };

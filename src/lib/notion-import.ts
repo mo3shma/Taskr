@@ -38,7 +38,7 @@ const SECTION: Record<string, string> = {
   "closed - weekly meeting only": "closed_weekly_meeting", hold: "hold", "in progress": "in_progress", done: "done",
 };
 
-export type ImportResult = { tasks: number; skippedExisting: number; subtasks: number; people: number; placeholders: number; projects: number; options: number };
+export type ImportResult = { linkedToProjects: number; tasks: number; skippedExisting: number; subtasks: number; people: number; placeholders: number; projects: number; options: number };
 
 export async function importFromNotion(adminId: string): Promise<ImportResult> {
   const ds = process.env.NOTION_TASKS_DATA_SOURCE_ID || DEFAULT_DS;
@@ -84,7 +84,8 @@ export async function importFromNotion(adminId: string): Promise<ImportResult> {
   for (const pg of pages) for (const r of pg.properties["Project"]?.relation ?? []) projectNotionIds.add(r.id);
   const projectMap = new Map<string, string>();
   for (const pid of projectNotionIds) {
-    const page = await nf<Page>(`/pages/${pid}`);
+    let page: Page;
+    try { page = await nf<Page>(`/pages/${pid}`); } catch { continue; } // project DB not shared with the integration: skip
     const title = plain(Object.values(page.properties).find((x: any) => x.type === "title")?.["title"]) || "Untitled project";
     const [found] = await db.select({ id: projects.id }).from(projects).where(eq(projects.name, title)).limit(1);
     if (found) projectMap.set(pid, found.id);
@@ -179,7 +180,18 @@ export async function importFromNotion(adminId: string): Promise<ImportResult> {
   for (let i = 0; i < assigneeRows.length; i += 500) await db.insert(taskAssignees).values(assigneeRows.slice(i, i + 500)).onConflictDoNothing();
   for (let i = 0; i < linkRows.length; i += 500) await db.insert(taskOptionLinks).values(linkRows.slice(i, i + 500)).onConflictDoNothing();
 
+  // 7. Backfill: already-imported tasks that still have no project get linked now (re-run after sharing the Projects DB)
+  let linked = 0;
+  for (const pg of pages) {
+    if (!already.has(pg.id)) continue;
+    const proj = projectMap.get(pg.properties["Project"]?.relation?.[0]?.id);
+    if (!proj) continue;
+    const r = await db.update(tasks).set({ projectId: proj }).where(sql`${tasks.notionPageId} = ${pg.id} and ${tasks.projectId} is null`).returning({ id: tasks.id });
+    linked += r.length;
+  }
+
   return {
+    linkedToProjects: linked,
     tasks: fresh.length, skippedExisting: pages.length - fresh.length, subtasks, people: notionPeople.size,
     placeholders, projects: projectMap.size, options: uniq.length,
   };
