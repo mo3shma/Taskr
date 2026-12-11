@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { activity, comments, taskAssignees, taskDependencies, tasks } from "@/db/schema";
+import { activity, attachments, comments, taskAssignees, taskDependencies, tasks } from "@/db/schema";
 import { requireEditor } from "@/lib/permissions";
 import { parseTaskForm, resolveProject, saveRelations, taskValues } from "./save";
 
@@ -110,4 +110,28 @@ export async function removeBlocker(formData: FormData) {
   const blockedById = z.uuid().parse(formData.get("blockedById"));
   await db.delete(taskDependencies).where(and(eq(taskDependencies.taskId, taskId), eq(taskDependencies.blockedById, blockedById)));
   revalidatePath(`/tasks/${taskId}`);
+}
+
+export async function addLink(formData: FormData) {
+  const user = await requireEditor();
+  const taskId = z.uuid().parse(formData.get("taskId"));
+  let raw = String(formData.get("url") ?? "").trim();
+  if (raw && !/^[a-z][a-z0-9+.-]*:/i.test(raw)) raw = `https://${raw}`;
+  const parsed = z.url({ protocol: /^https?$/ }).max(2000).safeParse(raw);
+  if (!parsed.success) return;
+  const host = new URL(parsed.data).hostname.replace(/^www\./, "");
+  const name = z.string().trim().max(200).catch("").parse(formData.get("name")) || host;
+  await db.insert(attachments).values({ taskId, url: parsed.data, name, uploadedBy: user.id });
+  await db.insert(activity).values({ taskId, userId: user.id, action: `attached link "${name.slice(0, 80)}"` });
+  revalidatePath(`/tasks/${taskId}`);
+}
+
+export async function deleteLink(formData: FormData) {
+  const user = await requireEditor();
+  const id = z.uuid().parse(formData.get("id"));
+  const [a] = await db.select().from(attachments).where(eq(attachments.id, id));
+  if (!a) return;
+  await db.delete(attachments).where(eq(attachments.id, id));
+  await db.insert(activity).values({ taskId: a.taskId, userId: user.id, action: `removed link "${a.name.slice(0, 80)}"` });
+  revalidatePath(`/tasks/${a.taskId}`);
 }
