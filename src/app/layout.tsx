@@ -22,6 +22,12 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        {/* Optional "ARPU+" look: set before first paint from localStorage, or with ?skin=arpu / ?skin=classic in the link. */}
+        <script dangerouslySetInnerHTML={{ __html: `try{var u=new URLSearchParams(location.search).get("skin");if(u==="arpu"||u==="classic")localStorage.setItem("taskr-skin",u);if(localStorage.getItem("taskr-skin")==="arpu")document.documentElement.dataset.skin="arpu"}catch(e){}` }} />
+        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&display=swap" />
+      </head>
       <body className="min-h-dvh">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           {children}
