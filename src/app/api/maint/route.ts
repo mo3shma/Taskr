@@ -3,7 +3,6 @@ import { timingSafeEqual } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { appSettings } from "@/db/schema";
-import { saveBackupInDb, wipeAllTasksNow } from "@/lib/maint";
 
 // TEMPORARY one-off maintenance endpoint (wipe + Notion re-import), guarded by MAINT_SECRET. Remove after use.
 export const maxDuration = 60;
@@ -21,13 +20,26 @@ export async function GET(req: Request) {
   const op = url.searchParams.get("op") ?? "report";
 
   if (op === "wipe") {
-    const b = await saveBackupInDb(`before notion re-import ${new Date().toISOString()}`);
-    const tasksDeleted = await wipeAllTasksNow();
+    // No new backup: the real 513-task backup already exists, and the current data is simulation. Batched so it fits the time limit; call again until remaining is 0.
+    const t0 = Date.now();
+    await db.execute(sql`delete from roadmap_items`);
+    await db.execute(sql`delete from roadmap_suggestions`);
+    await db.execute(sql`delete from roadmap_notes`);
+    await db.execute(sql`delete from automation_runs`);
+    await db.execute(sql`delete from notifications`);
+    let remaining = 1;
+    while (Date.now() - t0 < 40000) {
+      await db.execute(sql`delete from tasks where id in (select id from tasks limit 1500)`);
+      remaining = Number(rowsOf(await db.execute(sql`select count(*)::int n from tasks`))[0].n);
+      if (!remaining) break;
+    }
+    if (remaining) return NextResponse.json({ done: false, remaining });
     await db.execute(sql`delete from projects`);
     await db.execute(sql`delete from placeholder_claims`);
     await db.execute(sql`delete from "user" where id like 'sim\\_%' or id like 'ph\\_%'`);
     await db.execute(sql`delete from app_settings where key in ('ai_read','maint_progress','maint_import')`);
-    return NextResponse.json({ backedUp: b, tasksDeleted, report: await report() });
+    await db.execute(sql`update automations set run_count = 0, last_run_at = null`);
+    return NextResponse.json({ done: true, report: await report() });
   }
 
   if (op === "import") {
