@@ -13,7 +13,7 @@ const DEFAULT_DS = "32d70dd1-b30e-800d-bf28-000bdd746ace";
 
 type Page = { id: string; created_time: string; last_edited_time: string; properties: Record<string, any> };
 
-async function nf<T>(path: string, init?: RequestInit): Promise<T> {
+export async function nf<T>(path: string, init?: RequestInit): Promise<T> {
   const token = process.env.NOTION_TOKEN;
   if (!token) throw new Error("NOTION_TOKEN is not set");
   for (let attempt = 0; attempt < 4; attempt++) {
