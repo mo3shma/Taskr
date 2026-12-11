@@ -5,7 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 
-export function AuthForm({ mode, email: presetEmail = "" }: { mode: "login" | "register"; email?: string }) {
+type Provider = "google" | "microsoft";
+
+export function AuthForm({
+  mode, email: presetEmail = "", providers = [],
+}: { mode: "login" | "register"; email?: string; providers?: Provider[] }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const router = useRouter();
@@ -26,7 +30,7 @@ export function AuthForm({ mode, email: presetEmail = "" }: { mode: "login" | "r
     else router.push("/board");
   }
 
-  const social = (provider: "google" | "microsoft") =>
+  const social = (provider: Provider) =>
     authClient.signIn.social({ provider, callbackURL: "/board" });
 
   const field = "min-h-12 w-full border-2 border-ink bg-card px-3 text-base";
@@ -38,18 +42,25 @@ export function AuthForm({ mode, email: presetEmail = "" }: { mode: "login" | "r
         {register ? "Use the email address you were invited with." : "Welcome back to Taskr."}
       </p>
 
-      <div className="mt-6 grid gap-3">
-        <button type="button" className="brut-btn !bg-card !text-ink" onClick={() => social("google")}>
-          Continue with Google
-        </button>
-        <button type="button" className="brut-btn !bg-card !text-ink" onClick={() => social("microsoft")}>
-          Continue with Microsoft
-        </button>
-      </div>
+      {providers.length > 0 && (
+        <>
+          <div className="mt-6 grid gap-3">
+            {providers.includes("google") && (
+              <button type="button" className="brut-btn !bg-card !text-ink" onClick={() => social("google")}>
+                Continue with Google
+              </button>
+            )}
+            {providers.includes("microsoft") && (
+              <button type="button" className="brut-btn !bg-card !text-ink" onClick={() => social("microsoft")}>
+                Continue with Microsoft
+              </button>
+            )}
+          </div>
+          <div className="my-5 text-center font-mono text-xs text-muted">or use email</div>
+        </>
+      )}
 
-      <div className="my-5 text-center font-mono text-xs text-muted">or use email</div>
-
-      <form onSubmit={onSubmit} className="grid gap-3">
+      <form onSubmit={onSubmit} className={`grid gap-3 ${providers.length ? "" : "mt-6"}`}>
         {register && (
           <label className="grid gap-1 text-sm font-bold">
             Name

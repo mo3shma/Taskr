@@ -61,3 +61,5 @@ export const auth = betterAuth({
   },
   plugins: [nextCookies()],
 });
+
+export const enabledProviders = Object.keys(socialProviders) as ("google" | "microsoft")[];
