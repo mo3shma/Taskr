@@ -43,6 +43,18 @@ function openInvite(email: string) {
 export const auth = betterAuth({
   database: drizzleAdapter(db, { provider: "pg", schema }),
   emailAndPassword: { enabled: true, minPasswordLength: 10 },
+  // A team of ~10 shares one office IP and may sign in at the same minute. Limits are per IP:
+  // sign-in 40/min still stops password guessing (passwords are 10+ chars), everything else is loose.
+  rateLimit: {
+    enabled: true,
+    window: 60,
+    max: 300,
+    customRules: {
+      "/sign-in/email": { window: 60, max: 40 },
+      "/sign-up/email": { window: 60, max: 20 },
+      "/forget-password": { window: 300, max: 10 },
+    },
+  },
   socialProviders,
   account: { accountLinking: { enabled: true, trustedProviders: ["google", "microsoft"] } },
   user: {
