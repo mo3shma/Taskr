@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { gsap } from "gsap";
 import { X } from "lucide-react";
@@ -12,15 +12,19 @@ export function TaskModal({ children }: { children: React.ReactNode }) {
   const panel = useRef<HTMLDivElement>(null);
   const closing = useRef(false);
 
-  useEffect(() => {
+  // Layout effect + inline opacity:0 below: the modal is never painted un-animated, so it cannot flash.
+  useLayoutEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const mm = gsap.matchMedia();
+    mm.add("(prefers-reduced-motion: reduce)", () => {
+      gsap.set([overlay.current, panel.current], { opacity: 1 });
+    });
     mm.add("(prefers-reduced-motion: no-preference)", () => {
       gsap.fromTo(overlay.current, { opacity: 0 }, { opacity: 1, duration: 0.2, ease: "power1.out" });
       gsap.fromTo(panel.current, { y: 28, scale: 0.985, opacity: 0 }, { y: 0, scale: 1, opacity: 1, duration: 0.32, ease: "power3.out" });
       const rows = panel.current?.querySelectorAll("form > div > div, section, details");
-      if (rows?.length) gsap.from(rows, { y: 8, opacity: 0, duration: 0.3, ease: "power2.out", stagger: 0.025, delay: 0.1, clearProps: "all" });
+      if (rows?.length) gsap.fromTo(rows, { y: 8, opacity: 0 }, { y: 0, opacity: 1, duration: 0.3, ease: "power2.out", stagger: 0.025, delay: 0.08, clearProps: "transform,opacity" });
     });
     panel.current?.focus();
     return () => { mm.revert(); document.body.style.overflow = prev; };
@@ -42,8 +46,8 @@ export function TaskModal({ children }: { children: React.ReactNode }) {
   }, [close]);
 
   return (
-    <div ref={overlay} className="fixed inset-0 z-50 flex items-stretch justify-center bg-black/40 sm:items-start sm:px-4 sm:py-[5vh]" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }} role="dialog" aria-modal="true" aria-label="Task">
-      <div ref={panel} tabIndex={-1} className="relative flex w-full max-w-[48rem] flex-col overflow-hidden bg-card shadow-2xl outline-none sm:max-h-[90dvh] sm:rounded-xl sm:border sm:border-ink">
+    <div ref={overlay} style={{ opacity: 0 }} className="fixed inset-0 z-50 flex items-stretch justify-center bg-black/40 sm:items-start sm:px-4 sm:py-[5vh]" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }} role="dialog" aria-modal="true" aria-label="Task">
+      <div ref={panel} style={{ opacity: 0 }} tabIndex={-1} className="relative flex w-full max-w-[48rem] flex-col overflow-hidden bg-card shadow-2xl outline-none sm:max-h-[90dvh] sm:rounded-xl sm:border sm:border-ink">
         <button onClick={close} aria-label="Close" className="absolute right-3 top-3 z-10 flex size-8 items-center justify-center rounded-md text-muted hover:bg-accent"><X size={18} /></button>
         <div className="overflow-y-auto px-5 pb-10 pt-12 sm:px-12">{children}</div>
       </div>

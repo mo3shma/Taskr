@@ -9,11 +9,11 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, arrayMove, horizontalListSortingStrategy, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical, Maximize2, Plus } from "lucide-react";
+import { Check, GripVertical, Maximize2, Play, Plus } from "lucide-react";
 import { BOARD_COLUMNS, type BoardSection, type BoardTask } from "@/lib/tasks";
-import { createTask, moveTask, saveColumnOrder } from "@/app/(app)/board/actions";
+import { createTask, moveTask, saveColumnOrder, setTaskStatus } from "@/app/(app)/board/actions";
 
-function Card({ task }: { task: BoardTask }) {
+function Card({ task, onStatus }: { task: BoardTask; onStatus: (id: string, status: BoardTask["status"]) => void }) {
   const router = useRouter();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: task.id,
@@ -30,12 +30,25 @@ function Card({ task }: { task: BoardTask }) {
       {...attributes}
       {...listeners}
       className="brut-card cursor-pointer touch-manipulation p-3 hover:bg-accent/40"
-      onClick={(e) => { if (!(e.target as HTMLElement).closest("a")) router.push(`/tasks/${task.id}`); }}
+      onClick={(e) => { if (!(e.target as HTMLElement).closest("a,button")) router.push(`/tasks/${task.id}`); }}
       data-overdue={task.overdue || undefined}
     >
-      <Link href={`/tasks/${task.id}`} className="block font-medium leading-snug" draggable={false}>
-        {task.title}
-      </Link>
+      <div className="flex items-start gap-2">
+        <button
+          type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => onStatus(task.id, task.status === "done" ? "not_started" : "done")}
+          aria-label={task.status === "done" ? "Mark not done" : "Mark complete"} title={task.status === "done" ? "Completed. Click to reopen" : "Mark complete"}
+          className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border ${task.status === "done" ? "border-transparent bg-[var(--primary)] text-white" : "border-ink text-transparent hover:text-muted"}`}
+        ><Check size={13} /></button>
+        <Link href={`/tasks/${task.id}`} className={`block min-w-0 flex-1 font-medium leading-snug ${task.status === "done" ? "text-muted line-through" : ""}`} draggable={false}>
+          {task.title}
+        </Link>
+        <button
+          type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => onStatus(task.id, task.status === "in_progress" ? "not_started" : "in_progress")}
+          disabled={task.status === "done"} aria-pressed={task.status === "in_progress"}
+          aria-label={task.status === "in_progress" ? "Stop: mark not started" : "Mark in progress"} title={task.status === "in_progress" ? "In progress. Click to stop" : "Mark in progress"}
+          className={`flex size-6 shrink-0 items-center justify-center rounded-md ${task.status === "in_progress" ? "bg-[#bcd6ea] text-[#111]" : "text-muted hover:bg-accent"} disabled:opacity-30`}
+        ><Play size={13} /></button>
+      </div>
       <div className="mt-2 flex flex-wrap gap-1.5 font-mono text-xs">
         {task.overdue && (
           <span className="rounded bg-[#f4c7c3] px-1.5 font-medium text-[#5d1715]">
@@ -62,10 +75,10 @@ function Card({ task }: { task: BoardTask }) {
 }
 
 function Column({
-  section, tasks, canEdit, onAdd, className,
+  section, tasks, canEdit, onAdd, onStatus, className,
 }: {
   section: (typeof BOARD_COLUMNS)[number]; tasks: BoardTask[]; canEdit: boolean;
-  onAdd: (s: BoardSection, title: string) => void; className?: string;
+  onAdd: (s: BoardSection, title: string) => void; onStatus: (id: string, status: BoardTask["status"]) => void; className?: string;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: `col:${section.value}`, data: { section: section.value } });
   const { setNodeRef: setSortRef, transform, transition, isDragging, attributes, listeners } = useSortable({ id: `sec:${section.value}`, data: { type: "column" }, disabled: !canEdit });
@@ -119,19 +132,19 @@ function Column({
             <button onClick={() => setAdding(true)} className="flex min-h-10 flex-1 items-center gap-2 rounded-md px-2 text-sm font-medium text-muted hover:bg-accent">
               <Plus size={16} /> New task
             </button>
-            <Link
+            <a
               href={`/tasks/new?section=${section.value === "none" ? "" : section.value}`}
               aria-label={`New ${section.label} task with all attributes`}
               title="Open full form"
               className="flex size-8 items-center justify-center rounded-md text-muted hover:bg-accent"
             >
               <Maximize2 size={18} />
-            </Link>
+            </a>
           </div>
         ))}
       <div ref={setNodeRef} className={`flex min-h-24 flex-1 flex-col gap-3 p-1 ${isOver ? "outline-2 outline-dashed outline-ink" : ""}`}>
         <SortableContext items={tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
-          {tasks.map((t) => <Card key={t.id} task={t} />)}
+          {tasks.map((t) => <Card key={t.id} task={t} onStatus={onStatus} />)}
         </SortableContext>
       </div>
     </section>
@@ -173,7 +186,7 @@ export function Board({
   }
 
   const visible = (t: BoardTask) =>
-    (!hideDone || t.status !== "done") &&
+    (!hideDone || !(t.status === "done" && t.section === "done")) &&
     (!mine || t.people.includes(meId)) &&
     (!who || t.people.includes(who)) &&
     (!dept || t.labelNames.includes(dept)) &&
@@ -181,6 +194,18 @@ export function Board({
   // Drag math uses all tasks in a column; only rendering is filtered.
   const bySection = (s: BoardSection) => tasks.filter((t) => t.section === s).sort((a, b) => a.position - b.position);
   const shown = (s: BoardSection) => bySection(s).filter(visible);
+
+  function onStatus(id: string, status: BoardTask["status"]) {
+    setTasks((ts) => ts.map((t) => (t.id === id ? { ...t, status } : t)));
+    start(async () => {
+      try {
+        const r = await setTaskStatus({ id, status });
+        setTasks((ts) => ts.map((t) => (t.id === id ? { ...t, status: r.status as BoardTask["status"], section: (r.section ?? t.section) as BoardSection } : t)));
+      } catch {
+        setTasks(initial);
+      }
+    });
+  }
 
   function onDragStart(e: DragStartEvent) {
     if (e.active.data.current?.type === "column") return;
@@ -286,7 +311,7 @@ export function Board({
         <div className="flex gap-4 md:overflow-x-auto md:pb-6">
           {cols.map((s) => (
             <Column
-              key={s.value} section={s} tasks={shown(s.value)} canEdit={canEdit} onAdd={onAdd}
+              key={s.value} section={s} tasks={shown(s.value)} canEdit={canEdit} onAdd={onAdd} onStatus={onStatus}
               className={tab === s.value ? "w-full md:min-w-[17rem] md:flex-1" : "hidden md:flex md:min-w-[17rem] md:flex-1"}
             />
           ))}
