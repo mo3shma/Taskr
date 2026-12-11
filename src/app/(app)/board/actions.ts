@@ -100,3 +100,38 @@ export async function addSection(name: string): Promise<{ ok: boolean; key?: str
   revalidatePath("/", "layout");
   return { ok: true, key, name: n.data, color };
 }
+
+/** Rename a section and/or change its colour. The key stays the same so tasks and automations keep working. */
+export async function updateSection(key: string, patch: { name?: string; color?: string }): Promise<{ ok: boolean; error?: string }> {
+  await requireEditor();
+  const p = z.object({ name: z.string().trim().min(1).max(60).optional(), color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional() }).safeParse(patch);
+  if (!p.success) return { ok: false, error: "Use a name up to 60 characters and a valid colour." };
+  const boardId = await currentBoardId();
+  const set: { name?: string; color?: string } = {};
+  if (p.data.name) set.name = p.data.name;
+  if (p.data.color) set.color = p.data.color;
+  if (!Object.keys(set).length) return { ok: true };
+  await db.update(boardSections).set(set).where(and(eq(boardSections.boardId, boardId), eq(boardSections.key, key)));
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/** Delete a section; its tasks move to `moveTo` (another section key) or to "No section" when null. */
+export async function deleteSection(key: string, moveTo: string | null): Promise<{ ok: boolean; moved?: number; error?: string }> {
+  await requireEditor();
+  const boardId = await currentBoardId();
+  const all = await db.select().from(boardSections).where(eq(boardSections.boardId, boardId));
+  if (!all.some((s) => s.key === key)) return { ok: false, error: "Section not found." };
+  if (moveTo && (moveTo === key || !all.some((s) => s.key === moveTo))) return { ok: false, error: "Pick a different section to move the tasks to." };
+  const moved = await db.update(tasks).set({ section: moveTo }).where(and(eq(tasks.boardId, boardId), eq(tasks.section, key))).returning({ id: tasks.id });
+  await db.delete(boardSections).where(and(eq(boardSections.boardId, boardId), eq(boardSections.key, key)));
+  const [row] = await db.select().from(appSettings).where(eq(appSettings.key, `board_order:${boardId}`));
+  if (row) {
+    try {
+      const order = JSON.parse(String(row.value)) as string[];
+      await db.update(appSettings).set({ value: JSON.stringify(order.filter((k) => k !== key)) }).where(eq(appSettings.key, `board_order:${boardId}`));
+    } catch {}
+  }
+  revalidatePath("/", "layout");
+  return { ok: true, moved: moved.length };
+}

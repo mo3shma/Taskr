@@ -11,6 +11,7 @@ import { SortableContext, arrayMove, horizontalListSortingStrategy, useSortable,
 import { CSS } from "@dnd-kit/utilities";
 import { Check, GripVertical, Maximize2, Plus } from "lucide-react";
 import { type BoardSection, type BoardTask, type ColumnDef } from "@/lib/tasks";
+import { SectionMenu } from "@/components/section-menu";
 import { addSection, createTask, moveTask, saveColumnOrder, setTaskStatus } from "@/app/(app)/board/actions";
 
 function Card({ task, color, onStatus }: { task: BoardTask; color: string; onStatus: (id: string, status: BoardTask["status"]) => void }) {
@@ -74,9 +75,9 @@ function Card({ task, color, onStatus }: { task: BoardTask; color: string; onSta
 }
 
 function Column({
-  section, tasks, canEdit, onAdd, onStatus, className,
+  section, tasks, canEdit, onAdd, onStatus, className, all,
 }: {
-  section: ColumnDef; tasks: BoardTask[]; canEdit: boolean;
+  section: ColumnDef; tasks: BoardTask[]; canEdit: boolean; all: ColumnDef[];
   onAdd: (s: BoardSection, title: string) => void; onStatus: (id: string, status: BoardTask["status"]) => void; className?: string;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: `col:${section.value}`, data: { section: section.value } });
@@ -100,6 +101,7 @@ function Column({
         </div>
         <span className="flex items-center gap-2 text-sm text-[#111]">
           <b>{tasks.length}</b>
+          {canEdit && section.value !== "none" && <SectionMenu section={section} others={all.filter((c) => c.value !== section.value && c.value !== "none")} count={tasks.length} />}
         </span>
       </header>
       {canEdit &&
@@ -338,7 +340,7 @@ export function Board({
         <div ref={scrollRef} className="flex gap-4 md:overflow-auto">
           {cols.map((s) => (
             <Column
-              key={s.value} section={s} tasks={shown(s.value)} canEdit={canEdit} onAdd={onAdd} onStatus={onStatus}
+              key={s.value} section={s} all={cols} tasks={shown(s.value)} canEdit={canEdit} onAdd={onAdd} onStatus={onStatus}
               className={tab === s.value ? "w-full md:min-w-[17rem] md:flex-1" : "hidden md:flex md:min-w-[17rem] md:flex-1"}
             />
           ))}
