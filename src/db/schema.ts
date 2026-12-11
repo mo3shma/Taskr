@@ -1,5 +1,5 @@
 import {
-  pgTable, pgEnum, text, timestamp, boolean, integer, doublePrecision, date, jsonb, primaryKey, uuid,
+  pgTable, pgEnum, text, timestamp, boolean, integer, doublePrecision, date, jsonb, primaryKey, uuid, uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 // ---------- Enums ----------
@@ -89,7 +89,7 @@ export const taskOptions = pgTable("task_options", {
   kind: text("kind").notNull(),
   name: text("name").notNull(),
   color: text("color"),
-});
+}, (t) => [uniqueIndex("task_options_kind_name").on(t.kind, t.name)]);
 
 export const tasks = pgTable("tasks", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -104,6 +104,8 @@ export const tasks = pgTable("tasks", {
   projectId: uuid("project_id").references(() => projects.id, { onDelete: "set null" }),
   parentId: uuid("parent_id"),
   position: doublePrecision("position").notNull().default(0),
+  // Notion "Assignee_status": personal triage bucket (inbox | upcoming)
+  triage: text("triage"),
   notionPageId: text("notion_page_id").unique(),
   importBatchId: text("import_batch_id"),
   createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),

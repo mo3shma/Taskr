@@ -8,7 +8,7 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Plus } from "lucide-react";
+import { Maximize2, Plus } from "lucide-react";
 import { SECTIONS, type BoardTask, type Section } from "@/lib/tasks";
 import { createTask, moveTask } from "@/app/(app)/board/actions";
 
@@ -17,27 +17,44 @@ function Card({ task }: { task: BoardTask }) {
     id: task.id,
     data: { section: task.section },
   });
+  const color = SECTIONS.find((s) => s.value === task.section)?.color ?? "var(--ink)";
   return (
     <div
       ref={setNodeRef}
-      style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.4 : 1 }}
+      style={{
+        transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.4 : 1,
+        borderLeftWidth: 10, borderLeftColor: color,
+        ...(task.overdue ? { background: "#ff5c5c", color: "#111" } : {}),
+      }}
       {...attributes}
       {...listeners}
       className="brut-card touch-manipulation p-3"
+      data-overdue={task.overdue || undefined}
     >
       <Link href={`/tasks/${task.id}`} className="block font-bold leading-snug hover:underline" draggable={false}>
         {task.title}
       </Link>
       <div className="mt-2 flex flex-wrap gap-1.5 font-mono text-xs">
-        <span className="border-2 border-ink bg-accent px-1.5 text-[#111]">{task.priority}</span>
-        {task.dueEnd && (
-          <span className={`border-2 border-ink px-1.5 ${task.overdue ? "bg-pink text-[#111]" : "bg-card"}`}>
-            {task.overdue ? "overdue " : ""}{task.dueEnd}
+        {task.overdue && (
+          <span className="border-2 border-[#111] bg-[#111] px-1.5 font-bold text-white">
+            OVERDUE {task.overdueDays}d
           </span>
         )}
+        <span className="border-2 border-ink bg-accent px-1.5 text-[#111]">{task.priority}</span>
+        {task.labels && <span className="border-2 border-ink bg-pink px-1.5 text-[#111]">{task.labels}</span>}
         {task.project && <span className="border-2 border-ink bg-blue px-1.5 text-[#111]">{task.project}</span>}
       </div>
-      {task.assignee && <div className="mt-2 text-sm text-muted">{task.assignee}</div>}
+      <dl className="mt-2 grid grid-cols-2 gap-x-2 font-mono text-xs">
+        <div>
+          <dt className={task.overdue ? "" : "text-muted"}>Created</dt>
+          <dd className="font-bold">{task.createdAt}</dd>
+        </div>
+        <div>
+          <dt className={task.overdue ? "" : "text-muted"}>Due</dt>
+          <dd className="font-bold">{task.dueEnd ?? "none"}</dd>
+        </div>
+      </dl>
+      {task.assignee && <div className={`mt-2 text-sm ${task.overdue ? "" : "text-muted"}`}>{task.assignee}</div>}
     </div>
   );
 }
@@ -76,11 +93,28 @@ function Column({
               onBlur={() => setAdding(false)}
               className="min-h-12 w-full border-2 border-ink bg-card px-3"
             />
+            <Link
+              href={`/tasks/new?section=${section.value}`}
+              onMouseDown={(e) => e.preventDefault()}
+              className="mt-1 inline-flex min-h-10 items-center font-mono text-sm underline"
+            >
+              Expand: all attributes
+            </Link>
           </form>
         ) : (
-          <button onClick={() => setAdding(true)} className="flex min-h-12 items-center gap-2 border-2 border-dashed border-ink px-3 font-bold">
-            <Plus size={18} /> New task
-          </button>
+          <div className="flex gap-2">
+            <button onClick={() => setAdding(true)} className="flex min-h-12 flex-1 items-center gap-2 border-2 border-dashed border-ink px-3 font-bold">
+              <Plus size={18} /> New task
+            </button>
+            <Link
+              href={`/tasks/new?section=${section.value}`}
+              aria-label={`New ${section.label} task with all attributes`}
+              title="Open full form"
+              className="flex size-12 items-center justify-center border-2 border-ink bg-card"
+            >
+              <Maximize2 size={18} />
+            </Link>
+          </div>
         ))}
     </section>
   );
