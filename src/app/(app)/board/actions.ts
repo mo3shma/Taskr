@@ -85,17 +85,18 @@ export async function setTaskStatus(input: { id: string; status: "not_started" |
 }
 
 /** Add a new section (column) to the current board. Anyone who can edit may add one. */
-export async function addSection(name: string): Promise<{ ok: boolean; key?: string; error?: string }> {
+export async function addSection(name: string): Promise<{ ok: boolean; key?: string; name?: string; color?: string; error?: string }> {
   await requireEditor();
   const n = z.string().trim().min(1).max(60).safeParse(name);
   if (!n.success) return { ok: false, error: "Type a section name (up to 60 characters)." };
   const boardId = await currentBoardId();
   const existing = await db.select().from(boardSections).where(eq(boardSections.boardId, boardId));
   const dup = existing.find((s) => s.name.trim().toLowerCase() === n.data.toLowerCase());
-  if (dup) return { ok: true, key: dup.key };
+  if (dup) return { ok: true, key: dup.key, name: dup.name, color: dup.color };
   let key = slugify(n.data);
   if (existing.some((s) => s.key === key)) key = `${key}_${existing.length + 1}`;
-  await db.insert(boardSections).values({ boardId, key, name: n.data, color: nextColor(existing.length), position: existing.length });
+  const color = nextColor(existing.length);
+  await db.insert(boardSections).values({ boardId, key, name: n.data, color, position: existing.length });
   revalidatePath("/", "layout");
-  return { ok: true, key };
+  return { ok: true, key, name: n.data, color };
 }
