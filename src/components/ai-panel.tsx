@@ -1,38 +1,49 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import type { AiResult } from "@/app/(app)/insights/actions";
+import { AlertTriangle, Trophy, Target, Info, Sparkles } from "lucide-react";
+import type { AiRead, AiResult, Callout } from "@/app/(app)/insights/actions";
 
-export function AiPanel({
-  enabled, weekly, risks, ask,
-}: {
-  enabled: boolean;
-  weekly: () => Promise<AiResult>;
-  risks: () => Promise<AiResult>;
-  ask: (q: string) => Promise<AiResult>;
-}) {
-  const [out, setOut] = useState<{ title: string; text: string; ok: boolean } | null>(null);
+const TONE = {
+  risk: { color: "#e5484d", Icon: AlertTriangle }, win: { color: "#2fbf71", Icon: Trophy },
+  focus: { color: "#f5a524", Icon: Target }, info: { color: "#4f8fe8", Icon: Info },
+} as const;
+
+function CalloutCard({ c }: { c: Callout }) {
+  const { color, Icon } = TONE[c.tone];
+  return (
+    <li className="brut-flat flex gap-2 p-2" style={{ borderLeft: `6px solid ${color}` }}>
+      <Icon size={18} className="mt-0.5 shrink-0" style={{ color }} aria-hidden />
+      <div className="min-w-0 text-sm"><div className="font-bold leading-tight">{c.title}</div><div className="text-xs text-muted">{c.text}</div></div>
+    </li>
+  );
+}
+
+export function AiPanel({ enabled, read, ask }: { enabled: boolean; read: () => Promise<AiRead>; ask: (q: string) => Promise<AiResult> }) {
+  const [res, setRes] = useState<AiRead | null>(null);
+  const [answer, setAnswer] = useState<AiResult | null>(null);
   const [q, setQ] = useState("");
   const [pending, start] = useTransition();
-  const run = (title: string, fn: () => Promise<AiResult>) => start(async () => setOut({ title, ...(await fn()) }));
   return (
-    <div className="grid gap-4">
-      {!enabled && <p className="brut-card p-3 font-mono text-sm">AI is off: set GEMINI_API_KEY in the environment to enable it.</p>}
-      <div className="flex flex-wrap gap-2">
-        <button disabled={!enabled || pending} onClick={() => run("Weekly summary", weekly)} className="brut-btn disabled:opacity-50">Weekly summary</button>
-        <button disabled={!enabled || pending} onClick={() => run("Risk flags", risks)} className="brut-btn disabled:opacity-50">Risk flags</button>
+    <section className="brut-card grid content-start gap-3 p-4">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 text-lg font-bold"><Sparkles size={18} /> AI read</h2>
+        <button disabled={!enabled || pending} onClick={() => start(async () => setRes(await read()))} className="brut-btn disabled:opacity-50">{pending ? "Thinking…" : res ? "Refresh" : "Generate"}</button>
       </div>
-      <form onSubmit={(e) => { e.preventDefault(); run("Answer", () => ask(q)); }} className="flex flex-wrap gap-2">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask in plain words: who is overloaded? what is late in Tech Issues?" className="min-h-10 flex-1 border-2 border-ink bg-card px-3" />
-        <button disabled={!enabled || pending} className="brut-btn disabled:opacity-50">Ask</button>
-      </form>
-      {pending && <p className="font-mono text-sm">Thinking…</p>}
-      {out && !pending && (
-        <div className="brut-card p-4" style={out.ok ? undefined : { borderColor: "#ff5c5c" }}>
-          <div className="mb-2 font-mono text-xs uppercase text-muted">{out.title}</div>
-          <div className="whitespace-pre-wrap text-sm leading-relaxed">{out.text}</div>
-        </div>
+      {!enabled && <p className="font-mono text-xs">AI is off: set GEMINI_API_KEY.</p>}
+      {!res && enabled && !pending && <p className="text-xs text-muted">Short callouts about risks, wins and focus, based on the numbers on this page.</p>}
+      {res && !res.ok && <p className="text-sm text-red-600">{res.error}</p>}
+      {res?.ok && (
+        <>
+          {res.headline && <p className="text-base font-bold leading-snug">{res.headline}</p>}
+          <ul className="grid gap-2">{(res.callouts ?? []).map((c, i) => <CalloutCard key={i} c={c} />)}</ul>
+        </>
       )}
-    </div>
+      <form onSubmit={(e) => { e.preventDefault(); start(async () => setAnswer(await ask(q))); }} className="flex gap-2">
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask: who is overloaded?" className="min-h-10 min-w-0 flex-1 border-2 border-ink bg-card px-3 text-sm" />
+        <button disabled={!enabled || pending} className="brut-flat px-3 text-sm font-semibold disabled:opacity-50">Ask</button>
+      </form>
+      {answer && !pending && <div className="whitespace-pre-wrap border border-ink/40 p-2 text-sm" style={answer.ok ? undefined : { borderColor: "#e5484d" }}>{answer.text}</div>}
+    </section>
   );
 }

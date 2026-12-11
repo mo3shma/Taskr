@@ -68,7 +68,7 @@ type Sug = {
 type AiOut = { analysis?: string; notes?: string; suggestions?: Sug[] };
 
 const SYSTEM = `You are a delivery planner for a product team. You turn a project's tasks into a clear yearly, quarterly and monthly roadmap.
-Reply ONLY with JSON: {"analysis": string (short markdown: what is on track, risks, gaps), "notes": string (short markdown planning notes), "suggestions": [{"action":"create"|"update"|"delete","itemId"?:string (existing items only),"title":string,"notes"?:string,"periodType":"year"|"quarter"|"month","period":number (year 0, quarter 1-4, month 1-12),"status"?:"planned"|"active"|"done"|"dropped","taskIds"?:string[] (only ids from the task list),"rationale":string}]}.
+Reply ONLY with JSON: {"analysis": string (3 to 5 bullet lines, each starting with "- ", max 20 words each: on track, risks, gaps), "notes": string (2 to 4 bullet lines, each starting with "- ", max 20 words each), "suggestions": [{"action":"create"|"update"|"delete","itemId"?:string (existing items only),"title":string,"notes"?:string,"periodType":"year"|"quarter"|"month","period":number (year 0, quarter 1-4, month 1-12),"status"?:"planned"|"active"|"done"|"dropped","taskIds"?:string[] (only ids from the task list),"rationale":string}]}.
 Max 12 suggestions. Prefer concrete, outcome-based titles. Never invent task ids.`;
 
 export async function runAiReview(fd: FormData) {
