@@ -32,7 +32,7 @@ export async function createTask(input: { title: string; section: string }) {
 }
 
 export async function moveTask(input: { id: string; section: string; position: number }) {
-  const user = await requireEditor();
+  const user = await requireEditor(input.id);
   const d = z.object({ id: z.uuid(), section: section.or(z.literal("none")), position: z.number().finite() }).parse(input);
   const target = d.section === "none" ? null : d.section;
   if (target && !(await sectionKeysForTask(d.id)).includes(target)) throw new Error("Unknown section for this board");
@@ -71,7 +71,7 @@ export async function saveColumnOrder(order: string[]) {
 
 /** Quick status change from a board card. Runs automations (e.g. Done -> UAT) and returns the final state. */
 export async function setTaskStatus(input: { id: string; status: "not_started" | "in_progress" | "done" }): Promise<{ section: string | null; status: string }> {
-  const user = await requireEditor();
+  const user = await requireEditor(input.id);
   const d = z.object({ id: z.uuid(), status: z.enum(["not_started", "in_progress", "done"]) }).parse(input);
   const before = await snapshotTask(d.id);
   if (!before) throw new Error("Task not found");
