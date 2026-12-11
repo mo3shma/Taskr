@@ -205,21 +205,21 @@ export function Board({
     <div>
       <h1 className="mb-4 text-2xl font-bold">Tasks</h1>
 
-      <div className="mb-4 flex flex-wrap items-end gap-3">
+      <div className="mb-4 grid grid-cols-2 items-end gap-2 sm:flex sm:flex-wrap sm:gap-3">
         <label className="grid gap-1 text-xs font-bold">
           Search
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Task name" className="min-h-10 w-44 border-2 border-ink bg-card px-3 text-sm" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Task name" className="min-h-10 w-full border-2 border-ink bg-card px-3 text-sm sm:w-44" />
         </label>
         <label className="grid gap-1 text-xs font-bold">
           Person
-          <select value={who} onChange={(e) => setWho(e.target.value)} className="min-h-10 border-2 border-ink bg-card px-3 text-sm">
+          <select value={who} onChange={(e) => setWho(e.target.value)} className="min-h-10 w-full border-2 border-ink bg-card px-3 text-sm sm:w-auto">
             <option value="">Everyone</option>
             {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </label>
         <label className="grid gap-1 text-xs font-bold">
           Department
-          <select value={dept} onChange={(e) => setDept(e.target.value)} className="min-h-10 border-2 border-ink bg-card px-3 text-sm">
+          <select value={dept} onChange={(e) => setDept(e.target.value)} className="min-h-10 w-full border-2 border-ink bg-card px-3 text-sm sm:w-auto">
             <option value="">All</option>
             {labels.map((l) => <option key={l} value={l}>{l}</option>)}
           </select>
@@ -233,15 +233,14 @@ export function Board({
       </div>
 
       {/* Mobile: one section at a time */}
-      <div className="mb-4 flex gap-2 overflow-x-auto pb-2 md:hidden" role="tablist">
-        {BOARD_COLUMNS.map((s) => (
-          <button
-            key={s.value} role="tab" aria-selected={tab === s.value} onClick={() => setTab(s.value)}
-            className={`min-h-10 shrink-0 border-2 border-ink px-3 font-bold ${tab === s.value ? "bg-accent text-[#111] shadow-[2px_2px_0_0_var(--ink)]" : "bg-card"}`}
-          >
-            {s.label} <span className="font-mono text-xs">{shown(s.value).length}</span>
-          </button>
-        ))}
+      <div className="mb-3 md:hidden">
+        <select
+          aria-label="Section" value={tab} onChange={(e) => setTab(e.target.value as typeof tab)}
+          className="min-h-10 w-full border-2 border-ink bg-card px-3 text-sm font-semibold"
+          style={{ borderLeftWidth: 8, borderLeftColor: BOARD_COLUMNS.find((c) => c.value === tab)?.color }}
+        >
+          {BOARD_COLUMNS.map((s) => <option key={s.value} value={s.value}>{s.label} ({shown(s.value).length})</option>)}
+        </select>
       </div>
 
       <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={onDragStart} onDragEnd={onDragEnd}>

@@ -50,6 +50,13 @@
       "when": 1796950884578,
       "tag": "0006_placeholders",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796967316492,
+      "tag": "0007_merge_same_name_placeholders",
+      "breakpoints": true
     }
   ]
 }

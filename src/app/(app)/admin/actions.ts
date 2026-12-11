@@ -4,7 +4,8 @@ import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
-import { invites } from "@/db/schema";
+import { eq } from "drizzle-orm";
+import { invites, user } from "@/db/schema";
 import { requireAdmin } from "@/lib/session";
 
 const schema = z.object({
@@ -47,4 +48,21 @@ export async function removeNotionImport(): Promise<{ ok: boolean; text: string 
   const n = await removeImported();
   revalidatePath("/", "layout");
   return { ok: true, text: `Removed ${n} imported tasks.` };
+}
+
+export async function renamePlaceholder(formData: FormData) {
+  await requireAdmin();
+  const id = z.string().startsWith("ph_").parse(formData.get("id"));
+  const name = z.string().trim().min(1).max(100).parse(formData.get("name"));
+  await db.update(user).set({ name }).where(eq(user.id, id));
+  revalidatePath("/", "layout");
+}
+
+export async function mergePlaceholderInto(formData: FormData) {
+  await requireAdmin();
+  const from = z.string().startsWith("ph_").parse(formData.get("id"));
+  const to = z.string().min(1).parse(formData.get("into"));
+  const { mergePlaceholder } = await import("@/lib/merge-user");
+  await mergePlaceholder(from, to);
+  revalidatePath("/", "layout");
 }

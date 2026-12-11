@@ -1,4 +1,5 @@
 import { AiFill } from "./ai-fill";
+import { MultiSelect } from "./multi-select";
 import { PRIORITIES, SECTIONS, STATUSES, TASK_TYPES, TRIAGE, type Option } from "@/lib/tasks";
 
 type Person = { id: string; name: string };
@@ -20,23 +21,6 @@ export type TaskFormValues = {
 };
 
 const field = "min-h-10 w-full border-2 border-ink bg-card px-3 text-sm disabled:opacity-70";
-
-function Chips({
-  name, items, selected, disabled,
-}: { name: string; items: { id: string; name: string }[]; selected: string[]; disabled: boolean }) {
-  return (
-    <div className="flex flex-wrap gap-2">
-      {items.map((i) => (
-        <label key={i.id} className="cursor-pointer">
-          <input type="checkbox" name={name} value={i.id} defaultChecked={selected.includes(i.id)} disabled={disabled} className="peer sr-only" />
-          <span className="inline-flex min-h-10 items-center border-2 border-ink bg-card px-3 text-sm font-bold peer-checked:bg-accent peer-checked:text-[#111] peer-focus-visible:outline-3 peer-focus-visible:outline-blue">
-            {i.name}
-          </span>
-        </label>
-      ))}
-    </div>
-  );
-}
 
 function Group({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -61,6 +45,7 @@ export function TaskForm({
 }) {
   const of = (kind: string) => options.filter((o) => o.kind === kind);
   const sel = values.options ?? [];
+  const pick = (selected: string[]) => people.filter((p) => !p.name.startsWith("Unknown") || selected.includes(p.id));
   return (
     <form action={action} className="brut-card grid gap-4 p-4 md:p-4">
       {values.id && <input type="hidden" name="id" value={values.id} />}
@@ -107,22 +92,22 @@ export function TaskForm({
       </div>
 
       <Group label="Assignee">
-        <Chips name="assignees" items={people} selected={values.assignees ?? []} disabled={readOnly} />
+        <MultiSelect name="assignees" items={pick(values.assignees ?? [])} selected={values.assignees ?? []} disabled={readOnly} avatars placeholder="Select assignees" />
       </Group>
       <Group label="Collaborators">
-        <Chips name="collaborators" items={people} selected={values.collaborators ?? []} disabled={readOnly} />
+        <MultiSelect name="collaborators" items={pick(values.collaborators ?? [])} selected={values.collaborators ?? []} disabled={readOnly} avatars placeholder="Select collaborators" />
       </Group>
       <Group label="Department (Label)">
-        <Chips name="options" items={of("label")} selected={sel} disabled={readOnly} />
+        <MultiSelect name="options" items={of("label")} selected={sel} disabled={readOnly} placeholder="Select department" />
       </Group>
       <Group label="Geographic region">
-        <Chips name="options" items={of("region")} selected={sel} disabled={readOnly} />
+        <MultiSelect name="options" items={of("region")} selected={sel} disabled={readOnly} placeholder="Select regions" />
       </Group>
       <Group label="Task weight">
-        <Chips name="options" items={of("weight")} selected={sel} disabled={readOnly} />
+        <MultiSelect name="options" items={of("weight")} selected={sel} disabled={readOnly} placeholder="Select weight" />
       </Group>
       <Group label="Tags">
-        <Chips name="options" items={of("tag")} selected={sel} disabled={readOnly} />
+        <MultiSelect name="options" items={of("tag")} selected={sel} disabled={readOnly} placeholder="Select tags" />
       </Group>
 
       <div className="grid gap-4 sm:grid-cols-2">

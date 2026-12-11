@@ -8,17 +8,17 @@ type Opts = {
   projects: { id: string; name: string }[];
 };
 
-const sel = "min-h-10 border-2 border-ink bg-card px-3 text-sm";
+const sel = "min-h-10 w-full border-2 border-ink bg-card px-3 text-sm sm:w-auto";
 
 export function FilterBar({
   f, opts, hidden = {}, extra,
 }: { f: TaskFilters; opts: Opts; hidden?: Record<string, string>; extra?: React.ReactNode }) {
   return (
-    <form className="mb-4 flex flex-wrap items-end gap-3">
+    <form className="mb-4 grid grid-cols-2 items-end gap-2 sm:flex sm:flex-wrap sm:gap-3">
       {Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       <label className="grid gap-1 text-xs font-bold">
         Search
-        <input name="q" defaultValue={f.q ?? ""} placeholder="Task name" className={`${sel} w-44`} />
+        <input name="q" defaultValue={f.q ?? ""} placeholder="Task name" className={`${sel} sm:w-44`} />
       </label>
       <label className="grid gap-1 text-xs font-bold">
         Status

@@ -1,18 +1,23 @@
-import { desc } from "drizzle-orm";
+import { desc, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { invites, user } from "@/db/schema";
 import { requireAdmin } from "@/lib/session";
-import { createInvite, removeNotionImport, runNotionImport } from "./actions";
+import { createInvite, mergePlaceholderInto, removeNotionImport, renamePlaceholder, runNotionImport } from "./actions";
 import { ImportPanel } from "@/components/import-panel";
 
 export const maxDuration = 60;
 
 export default async function AdminPage() {
   await requireAdmin();
-  const [users, pending] = await Promise.all([
+  const [users, pending, counts] = await Promise.all([
     db.select().from(user).orderBy(user.createdAt),
     db.select().from(invites).orderBy(desc(invites.createdAt)),
+    db.execute(sql`select user_id, count(*)::int n from task_assignees group by user_id`),
   ]);
+  const countRows = ((counts as unknown as { rows?: { user_id: string; n: number }[] }).rows ?? (counts as unknown as { user_id: string; n: number }[]));
+  const taskCount = new Map(countRows.map((r) => [r.user_id, r.n]));
+  const real = users.filter((u) => !u.id.startsWith("ph_"));
+  const imported = users.filter((u) => u.id.startsWith("ph_"));
   const field = "min-h-10 border-2 border-ink bg-card px-3";
 
   return (
@@ -37,10 +42,37 @@ export default async function AdminPage() {
 
       <ImportPanel configured={!!process.env.NOTION_TOKEN} run={runNotionImport} remove={removeNotionImport} />
 
+      {imported.length > 0 && (
+        <section className="brut-card p-4">
+          <h2 className="mb-1 text-lg font-bold">Imported people ({imported.length})</h2>
+          <p className="mb-3 text-xs text-muted">From Notion, not signed up yet. Rename them, or merge one into a real account so their tasks move there.</p>
+          <ul className="grid gap-3">
+            {imported.map((u) => (
+              <li key={u.id} className="grid gap-2 border border-ink/40 p-2 text-sm">
+                <div className="font-mono text-xs text-muted">{taskCount.get(u.id) ?? 0} tasks</div>
+                <form action={renamePlaceholder} className="flex gap-2">
+                  <input type="hidden" name="id" value={u.id} />
+                  <input name="name" defaultValue={u.name} className="min-h-9 min-w-0 flex-1 border-2 border-ink bg-card px-2 text-sm" />
+                  <button className="brut-btn">Rename</button>
+                </form>
+                <form action={mergePlaceholderInto} className="flex gap-2">
+                  <input type="hidden" name="id" value={u.id} />
+                  <select name="into" defaultValue={real.find((r) => r.name.toLowerCase() === u.name.toLowerCase())?.id ?? ""} required className="min-h-9 min-w-0 flex-1 border-2 border-ink bg-card px-2 text-sm">
+                    <option value="" disabled>Merge into…</option>
+                    {real.map((r) => <option key={r.id} value={r.id}>{r.name} ({r.email})</option>)}
+                  </select>
+                  <button className="brut-btn">Merge</button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <section className="brut-card p-4">
-        <h2 className="mb-3 text-lg font-bold">Members ({users.length})</h2>
+        <h2 className="mb-3 text-lg font-bold">Members ({real.length})</h2>
         <ul className="grid gap-2">
-          {users.map((u) => (
+          {real.map((u) => (
             <li key={u.id} className="flex justify-between gap-3 border-b border-ink/30 pb-2 text-sm">
               <span className="font-bold">{u.name}</span>
               <span className="font-mono text-muted">{u.id.startsWith("ph_") ? "not signed up yet (imported)" : `${u.email} · ${u.role}`}</span>
