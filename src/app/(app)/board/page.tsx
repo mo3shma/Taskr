@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { appSettings, projects, taskAssignees, taskOptionLinks, taskOptions, tasks, user } from "@/db/schema";
 import { requireUser } from "@/lib/session";
@@ -25,9 +25,9 @@ export default async function BoardPage() {
     })
     .from(tasks)
     .leftJoin(projects, eq(projects.id, tasks.projectId))
-    .where(and(sql`${tasks.parentId} is null`, sql`(${tasks.status} <> 'done' or ${tasks.section} = 'uat' or coalesce(${tasks.completedAt}, ${tasks.updatedAt}) > now() - interval '14 days')`))
+    .where(sql`${tasks.parentId} is null`)
     .orderBy(asc(tasks.position))
-    .limit(1500);
+    .limit(5000);
 
   const today = new Date().toISOString().slice(0, 10);
   const data: BoardTask[] = rows.map((r) => {
