@@ -261,3 +261,11 @@ export const appSettings = pgTable("app_settings", {
   key: text("key").primaryKey(),
   value: text("value").notNull(),
 });
+
+/** Full JSON backups taken before destructive maintenance (kept in the database itself). */
+export const maintenanceBackups = pgTable("maintenance_backups", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  label: text("label").notNull(),
+  data: text("data").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
