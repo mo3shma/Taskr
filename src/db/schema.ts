@@ -1,0 +1,156 @@
+import {
+  pgTable, pgEnum, text, timestamp, boolean, integer, doublePrecision, date, jsonb, primaryKey, uuid,
+} from "drizzle-orm/pg-core";
+
+// ---------- Enums ----------
+export const roleEnum = pgEnum("role", ["admin", "member", "viewer"]);
+export const sectionEnum = pgEnum("section", [
+  "sprint_backlog", "product_backlog", "tech_issues", "uat",
+  "closed_weekly_meeting", "hold", "in_progress", "done",
+]);
+export const statusEnum = pgEnum("status", ["not_started", "in_progress", "done"]);
+export const priorityEnum = pgEnum("priority", ["low", "medium", "high"]);
+export const taskTypeEnum = pgEnum("task_type", ["default", "approval", "milestone"]);
+export const assigneeRoleEnum = pgEnum("assignee_role", ["assignee", "collaborator"]);
+
+// ---------- Auth tables (shape required by Better Auth) ----------
+export const user = pgTable("user", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  emailVerified: boolean("email_verified").notNull().default(false),
+  image: text("image"),
+  role: roleEnum("role").notNull().default("member"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const session = pgTable("session", {
+  id: text("id").primaryKey(),
+  expiresAt: timestamp("expires_at").notNull(),
+  token: text("token").notNull().unique(),
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const account = pgTable("account", {
+  id: text("id").primaryKey(),
+  accountId: text("account_id").notNull(),
+  providerId: text("provider_id").notNull(),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  accessToken: text("access_token"),
+  refreshToken: text("refresh_token"),
+  idToken: text("id_token"),
+  accessTokenExpiresAt: timestamp("access_token_expires_at"),
+  refreshTokenExpiresAt: timestamp("refresh_token_expires_at"),
+  scope: text("scope"),
+  password: text("password"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const verification = pgTable("verification", {
+  id: text("id").primaryKey(),
+  identifier: text("identifier").notNull(),
+  value: text("value").notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// ---------- Invites ----------
+export const invites = pgTable("invites", {
+  token: text("token").primaryKey(),
+  email: text("email").notNull(),
+  role: roleEnum("role").notNull().default("member"),
+  invitedBy: text("invited_by").references(() => user.id, { onDelete: "set null" }),
+  expiresAt: timestamp("expires_at").notNull(),
+  usedAt: timestamp("used_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// ---------- Projects and tasks ----------
+export const projects = pgTable("projects", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  description: text("description"),
+  status: text("status").notNull().default("active"),
+  color: text("color").notNull().default("#7ab7ff"),
+  createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// User-editable option lists: kind = label | tag | region | weight
+export const taskOptions = pgTable("task_options", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  kind: text("kind").notNull(),
+  name: text("name").notNull(),
+  color: text("color"),
+});
+
+export const tasks = pgTable("tasks", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  title: text("title").notNull(),
+  description: text("description"),
+  section: sectionEnum("section").notNull().default("product_backlog"),
+  status: statusEnum("status").notNull().default("not_started"),
+  priority: priorityEnum("priority").notNull().default("medium"),
+  taskType: taskTypeEnum("task_type").notNull().default("default"),
+  dueStart: date("due_start"),
+  dueEnd: date("due_end"),
+  projectId: uuid("project_id").references(() => projects.id, { onDelete: "set null" }),
+  parentId: uuid("parent_id"),
+  position: doublePrecision("position").notNull().default(0),
+  notionPageId: text("notion_page_id").unique(),
+  importBatchId: text("import_batch_id"),
+  createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  completedAt: timestamp("completed_at"),
+});
+
+export const taskAssignees = pgTable("task_assignees", {
+  taskId: uuid("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  role: assigneeRoleEnum("role").notNull().default("assignee"),
+}, (t) => [primaryKey({ columns: [t.taskId, t.userId] })]);
+
+export const taskOptionLinks = pgTable("task_option_links", {
+  taskId: uuid("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
+  optionId: uuid("option_id").notNull().references(() => taskOptions.id, { onDelete: "cascade" }),
+}, (t) => [primaryKey({ columns: [t.taskId, t.optionId] })]);
+
+export const taskDependencies = pgTable("task_dependencies", {
+  taskId: uuid("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
+  blockedById: uuid("blocked_by_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
+}, (t) => [primaryKey({ columns: [t.taskId, t.blockedById] })]);
+
+export const comments = pgTable("comments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  taskId: uuid("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
+  userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
+  body: text("body").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const activity = pgTable("activity", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  taskId: uuid("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
+  userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
+  action: text("action").notNull(),
+  diff: jsonb("diff"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const attachments = pgTable("attachments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  taskId: uuid("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
+  url: text("url").notNull(),
+  name: text("name").notNull(),
+  size: integer("size"),
+  uploadedBy: text("uploaded_by").references(() => user.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
