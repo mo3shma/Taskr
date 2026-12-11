@@ -152,12 +152,14 @@ html[data-skin="arpu"] {
   --skin-num: #3660FA; --skin-head: #3660FA;
 }
 html[data-skin="arpu"].dark {
-  /* AMOLED: true black page, near-black raised surfaces */
-  --bg: #000000; --side: #0A0A0A; --card: #121212; --ink: #F3F5FF; --muted: #B4BAD0; --line: #262A3A; --accent: #1B2250;
-  --pink: #3A1A28; --blue: #1A2250; --green: #0F2E24; --orange: #3A2E12; --primary: #BBCDFF;
+  /* AMOLED, desktop-app style: pure black canvas, hairline borders instead of shadows/fills, soft off-white text, sparing accent */
+  --bg: #000000; --side: #000000; --card: #0A0A0A; --ink: #ECECEC; --muted: #9A9A9A; --line: #2A2A2A; --accent: #1A1A1A;
+  --pink: #2E1A24; --blue: #16203F; --green: #12261F; --orange: #2E2412; --primary: #BBCDFF;
   --shadow: none;
-  --skin-num: #BBCDFF; --skin-head: #BBCDFF;
+  --skin-num: #ECECEC; --skin-head: #ECECEC;
 }
+html[data-skin="arpu"].dark main h1 { border-bottom-color: #BBCDFF; }
+html[data-skin="arpu"].dark aside { background: #000; border-color: var(--line); }
 html[data-skin="arpu"] body, html[data-skin="arpu"] button, html[data-skin="arpu"] input, html[data-skin="arpu"] select, html[data-skin="arpu"] textarea {
   font-family: "Lato", ui-sans-serif, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
 }
