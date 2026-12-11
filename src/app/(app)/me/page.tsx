@@ -1,3 +1,4 @@
+import { NavSelect } from "@/components/nav-select";
 import Link from "next/link";
 import { asc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
@@ -82,7 +83,7 @@ export default async function MyDashboard({ searchParams }: { searchParams: Prom
     if (sp.project) q.set("project", sp.project);
     return `/me?${q}`;
   };
-  const field = "min-h-10 border-2 border-ink bg-card px-3 text-sm";
+  const field = "min-h-10 w-full border-2 border-ink bg-card px-3 text-sm sm:w-auto";
 
   return (
     <div className="grid max-w-5xl gap-4">
@@ -105,7 +106,10 @@ export default async function MyDashboard({ searchParams }: { searchParams: Prom
         ))}
       </div>
 
-      <nav className="flex gap-2 overflow-x-auto pb-1" aria-label="Dashboard tabs">
+      <div className="md:hidden">
+        <NavSelect label="Dashboard view" value={href(tab)} options={TABS.map((t) => ({ href: href(t.id), label: `${t.label} (${counts[t.id]})` }))} />
+      </div>
+      <nav className="hidden gap-2 overflow-x-auto pb-1 md:flex" aria-label="Dashboard tabs">
         {TABS.map((t) => (
           <Link
             key={t.id} href={href(t.id)} aria-current={tab === t.id ? "page" : undefined}
@@ -116,7 +120,7 @@ export default async function MyDashboard({ searchParams }: { searchParams: Prom
         ))}
       </nav>
 
-      <form className="flex flex-wrap items-end gap-3">
+      <form className="grid grid-cols-2 items-end gap-2 sm:flex sm:flex-wrap sm:gap-3">
         <input type="hidden" name="tab" value={tab} />
         <label className="grid gap-1 text-xs font-bold">
           Status
