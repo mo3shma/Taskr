@@ -4,7 +4,8 @@ import { db } from "@/db";
 import { automations, taskOptions, user } from "@/db/schema";
 import { AutomationBuilder } from "@/components/automation-builder";
 import { requireAdmin } from "@/lib/session";
-import { SECTIONS } from "@/lib/tasks";
+import { getSections } from "@/lib/sections";
+import { currentBoardId } from "@/lib/boards";
 import type { Action, Conditions, Trigger } from "@/lib/automations/types";
 import { saveAutomation } from "../actions";
 
@@ -23,7 +24,7 @@ export default async function EditAutomation({ params }: { params: Promise<{ id:
       <AutomationBuilder
         save={saveAutomation}
         users={users.map((u) => ({ value: u.id, label: u.name }))}
-        sections={SECTIONS.map((s) => ({ value: s.value, label: s.label }))}
+        sections={(await getSections(await currentBoardId())).map((s) => ({ value: s.value, label: s.label }))}
         optionNames={optionNames}
         initial={a && { id: a.id, name: a.name, description: a.description, trigger: a.trigger as Trigger, conditions: a.conditions as Conditions, actions: a.actions as Action[] }}
       />

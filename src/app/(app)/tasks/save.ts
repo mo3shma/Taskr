@@ -4,15 +4,10 @@ import { z } from "zod";
 import { db } from "@/db";
 import { projects, taskAssignees, taskOptionLinks, taskOptions } from "@/db/schema";
 
-const sectionValues = [
-  "sprint_backlog", "product_backlog", "tech_issues", "uat",
-  "closed_weekly_meeting", "hold", "in_progress", "done",
-] as const;
-
 export const taskFields = z.object({
   title: z.string().trim().min(1).max(300),
   description: z.string().max(20000).optional(),
-  section: z.enum([...sectionValues, ""]),
+  section: z.string().max(60).regex(/^[a-z0-9_]*$/),
   status: z.enum(["not_started", "in_progress", "done"]),
   priority: z.enum(["low", "medium", "high"]),
   taskType: z.enum(["default", "approval", "milestone"]),

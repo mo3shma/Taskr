@@ -2,7 +2,8 @@ import { currentBoardId } from "@/lib/boards";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { requireUser } from "@/lib/session";
-import { BOARD_COLUMNS } from "@/lib/tasks";
+import { withNone } from "@/lib/tasks";
+import { getSections } from "@/lib/sections";
 
 const rowsOf = <T,>(res: unknown): T[] => ((res as { rows?: T[] }).rows ?? (res as T[])) as T[];
 
@@ -30,6 +31,7 @@ function Bars({ title, data, color = "var(--blue)" }: { title: string; data: { l
 export default async function StatsPage() {
   await requireUser();
   const boardId = await currentBoardId();
+  const columns = withNone(await getSections(boardId));
   const [totals, bySection, byLabel, byRegion, load, weekly] = await Promise.all([
     db.execute(sql`select count(*)::int total, count(*) filter (where status <> 'done')::int open, count(*) filter (where status = 'done')::int done, count(*) filter (where status <> 'done' and due_end < current_date)::int overdue from tasks where parent_id is null and board_id = ${boardId}`),
     db.execute(sql`select coalesce(section::text, 'none') k, count(*) filter (where status <> 'done')::int open, count(*) filter (where status = 'done')::int done from tasks where parent_id is null and board_id = ${boardId} group by 1`),
@@ -60,7 +62,7 @@ export default async function StatsPage() {
       <div className="grid gap-4 md:grid-cols-2">
         <Bars
           title="Tasks by section (open + done)"
-          data={BOARD_COLUMNS.map((c) => { const r = sections.find((s) => s.k === c.value); return { label: `${c.label}${r?.done ? ` (${r.done} done)` : ""}`, value: (r?.open ?? 0) + (r?.done ?? 0), color: c.color }; })}
+          data={columns.map((c) => { const r = sections.find((s) => s.k === c.value); return { label: `${c.label}${r?.done ? ` (${r.done} done)` : ""}`, value: (r?.open ?? 0) + (r?.done ?? 0), color: c.color }; })}
         />
         <Bars title="Open tasks by department" data={rowsOf<{ k: string; n: number }>(byLabel).map((r) => ({ label: r.k, value: r.n }))} color="var(--pink)" />
         <Bars title="Open tasks by region (top 10)" data={rowsOf<{ k: string; n: number }>(byRegion).map((r) => ({ label: r.k, value: r.n }))} color="var(--orange)" />

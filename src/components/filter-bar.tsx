@@ -1,4 +1,3 @@
-import { SECTIONS } from "@/lib/tasks";
 import type { TaskFilters } from "@/lib/task-queries";
 
 type Opts = {
@@ -11,8 +10,8 @@ type Opts = {
 const sel = "min-h-10 w-full border-2 border-ink bg-card px-3 text-sm sm:w-auto";
 
 export function FilterBar({
-  f, opts, hidden = {}, extra,
-}: { f: TaskFilters; opts: Opts; hidden?: Record<string, string>; extra?: React.ReactNode }) {
+  f, opts, sections, hidden = {}, extra,
+}: { f: TaskFilters; opts: Opts; sections: { value: string; label: string }[]; hidden?: Record<string, string>; extra?: React.ReactNode }) {
   return (
     <form className="mb-4 grid grid-cols-2 items-end gap-2 sm:flex sm:flex-wrap sm:gap-3">
       {Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
@@ -33,7 +32,7 @@ export function FilterBar({
         <select name="section" defaultValue={f.section ?? ""} className={sel}>
           <option value="">All</option>
           <option value="none">No section</option>
-          {SECTIONS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+          {sections.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
         </select>
       </label>
       <label className="grid gap-1 text-xs font-bold">
