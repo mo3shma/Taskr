@@ -115,7 +115,7 @@ export async function TaskView({ id, inModal = false }: { id: string; inModal?: 
                     </button>
                   </form>
                 )}
-                <Link href={`/tasks/${s.id}`} className={`min-w-0 flex-1 truncate font-medium ${s.status === "done" ? "text-muted line-through" : ""}`}>{s.title}</Link>
+                <Link href={`/tasks/${s.id}`} className={`min-w-0 flex-1 truncate font-medium ${s.status === "done" ? "text-muted" : ""}`}>{s.title}</Link>
                 <span className="hidden rounded px-1.5 text-xs text-[#111] sm:inline" style={{ background: color }}>{label}</span>
                 {s.who && <span className="hidden items-center gap-1 text-xs text-muted sm:flex"><span className="flex size-4 items-center justify-center rounded-full bg-blue text-[8px] text-[#111]">{initials(s.who)}</span>{s.who.split(",")[0]}</span>}
                 {s.due && <span className="text-xs text-muted">{s.due}</span>}
