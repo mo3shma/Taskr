@@ -39,6 +39,27 @@ export async function GET(req: Request) {
     return NextResponse.json(p ? { ...p, log: p.log.slice(-1) } : p);
   }
 
+  if (op === "report") {
+    const { sql } = await import("drizzle-orm");
+    const { loadInsights } = await import("@/lib/insights-data");
+    const { loadRoadmap } = await import("@/lib/roadmap");
+    const { workspaceSnapshot } = await import("@/lib/ai-context");
+    const rows = async (q: ReturnType<typeof sql>) => { const r = await db.execute(q); return ((r as unknown as { rows?: unknown[] }).rows ?? (r as unknown as unknown[])); };
+    const time = async <R,>(f: () => Promise<R>) => { const t = Date.now(); const r = await f(); return { ms: Date.now() - t, r }; };
+    const ins = await time(() => loadInsights());
+    const rm = await time(() => loadRoadmap(new Date().getUTCFullYear(), null));
+    const snap = await time(() => workspaceSnapshot());
+    return NextResponse.json({
+      counts: (await rows(sql`select count(*)::int tasks, count(*) filter (where parent_id is null)::int top_level, count(*) filter (where parent_id is not null)::int sub, count(*) filter (where status='done')::int done, count(*) filter (where parent_id is null and status<>'done')::int open_top, count(*) filter (where parent_id is null and status<>'done' and due_end < current_date)::int overdue_top, (select count(*)::int from comments) comments, (select count(*)::int from activity) activity, (select count(*)::int from roadmap_items) roadmap_items, (select count(*)::int from automation_runs) automation_runs, (select count(*)::int from maintenance_backups) backups from tasks`))[0],
+      sections: await rows(sql`select coalesce(section::text,'none') s, count(*)::int n, count(*) filter (where status='done')::int done from tasks where parent_id is null group by 1 order by 2 desc`),
+      doneStuckInTriggerSections: (await rows(sql`select count(*)::int n from tasks where parent_id is null and status='done' and section in ('sprint_backlog','product_backlog','in_progress')`))[0],
+      runsByStatus: await rows(sql`select status, count(*)::int n from automation_runs group by 1`),
+      automation: await rows(sql`select name, enabled, verified_at is not null verified, run_count from automations`),
+      timingsMs: { insights: ins.ms, roadmap: rm.ms, aiSnapshot: snap.ms }, aiSnapshotBytes: JSON.stringify(snap.r).length,
+      byYear: await rows(sql`select extract(year from created_at)::int y, count(*)::int n from tasks where parent_id is null group by 1 order by 1`),
+    });
+  }
+
   if (op === "start") {
     const b = await saveBackupInDb(`before wipe ${new Date().toISOString()}`);
     await wipeSimulation();
