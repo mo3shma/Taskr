@@ -159,13 +159,19 @@ export function Board({
   const [tab, setTab] = useState<BoardSection>("sprint_backlog");
   const [toast, setToast] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [maxScroll, setMaxScroll] = useState(0);
-  const [left, setLeft] = useState(0);
+  const sliderRef = useRef<HTMLDivElement>(null);
+  const [trackW, setTrackW] = useState(0);
   const [overflows, setOverflows] = useState(false);
+  function syncScroll(from: "board" | "bar") {
+    const a = scrollRef.current, b = sliderRef.current;
+    if (!a || !b) return;
+    if (from === "board" && b.scrollLeft !== a.scrollLeft) b.scrollLeft = a.scrollLeft;
+    if (from === "bar" && a.scrollLeft !== b.scrollLeft) a.scrollLeft = b.scrollLeft;
+  }
   useEffect(() => {
     const a = scrollRef.current;
     if (!a) return;
-    const measure = () => { setMaxScroll(a.scrollWidth - a.clientWidth); setOverflows(a.scrollWidth > a.clientWidth + 1); };
+    const measure = () => { setTrackW(a.scrollWidth); setOverflows(a.scrollWidth > a.clientWidth + 1); };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(a);
@@ -329,7 +335,7 @@ export function Board({
       {toast && <div role="status" className="fixed bottom-4 left-1/2 z-50 max-w-[90vw] -translate-x-1/2 rounded-lg bg-[#111] px-4 py-2 text-sm text-white shadow-lg">{toast}</div>}
       <DndContext sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragEnd={onDragEnd}>
         <SortableContext items={order.map((v) => `sec:${v}`)} strategy={horizontalListSortingStrategy}>
-        <div ref={scrollRef} onScroll={(e) => setLeft(e.currentTarget.scrollLeft)} className="flex gap-4 md:overflow-x-auto md:pb-2 md:[scrollbar-width:none] md:[&::-webkit-scrollbar]:hidden">
+        <div ref={scrollRef} onScroll={() => syncScroll("board")} className="flex gap-4 md:overflow-x-auto md:pb-2 md:[scrollbar-width:none] md:[&::-webkit-scrollbar]:hidden">
           {cols.map((s) => (
             <Column
               key={s.value} section={s} tasks={shown(s.value)} canEdit={canEdit} onAdd={onAdd} onStatus={onStatus}
@@ -338,14 +344,12 @@ export function Board({
           ))}
         </div>
         </SortableContext>
-        {/* Slider kept at the bottom of the screen, linked to the columns */}
-        <div className={`sticky bottom-0 z-30 -mx-1 hidden items-center gap-3 border-t border-ink/20 bg-card/95 px-3 py-1.5 backdrop-blur ${overflows ? "md:flex" : ""}`}>
-          <span className="text-xs text-muted">Scroll</span>
-          <input
-            type="range" aria-label="Scroll board sideways" min={0} max={Math.max(1, maxScroll)} step={1} value={left}
-            onChange={(e) => { const v = Number(e.target.value); setLeft(v); if (scrollRef.current) scrollRef.current.scrollLeft = v; }}
-            className="h-2 w-full cursor-pointer accent-[#2f2f2f]"
-          />
+        {/* A normal browser scrollbar (same look as the page's vertical one), kept at the bottom of the screen and linked to the columns */}
+        <div
+          ref={sliderRef} onScroll={() => syncScroll("bar")} aria-label="Scroll board sideways"
+          className={`sticky bottom-0 z-30 hidden overflow-x-scroll overflow-y-hidden bg-bg ${overflows ? "md:block" : ""}`}
+        >
+          <div style={{ width: trackW, height: 1 }} />
         </div>
         <DragOverlay>
           {active && <div className="brut-card rotate-1 p-3 font-medium shadow-xl">{active.title}</div>}
