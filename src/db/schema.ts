@@ -162,3 +162,48 @@ export const attachments = pgTable("attachments", {
   uploadedBy: text("uploaded_by").references(() => user.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
+
+// ---------- Roadmap ----------
+export const roadmapPeriodEnum = pgEnum("roadmap_period", ["year", "quarter", "month"]);
+export const roadmapStatusEnum = pgEnum("roadmap_status", ["planned", "active", "done", "dropped"]);
+export const suggestionStatusEnum = pgEnum("suggestion_status", ["pending", "accepted", "rejected"]);
+
+export const roadmapItems = pgTable("roadmap_items", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  projectId: uuid("project_id").references(() => projects.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  notes: text("notes"),
+  periodType: roadmapPeriodEnum("period_type").notNull(),
+  year: integer("year").notNull(),
+  // year: 0, quarter: 1-4, month: 1-12
+  period: integer("period").notNull().default(0),
+  status: roadmapStatusEnum("status").notNull().default("planned"),
+  createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (t) => [index("roadmap_items_proj_year_idx").on(t.projectId, t.year)]);
+
+export const roadmapItemTasks = pgTable("roadmap_item_tasks", {
+  itemId: uuid("item_id").notNull().references(() => roadmapItems.id, { onDelete: "cascade" }),
+  taskId: uuid("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
+}, (t) => [primaryKey({ columns: [t.itemId, t.taskId] }), index("roadmap_item_tasks_task_idx").on(t.taskId)]);
+
+export const roadmapSuggestions = pgTable("roadmap_suggestions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  projectId: uuid("project_id").references(() => projects.id, { onDelete: "cascade" }),
+  year: integer("year").notNull(),
+  // { action: "create"|"update"|"delete", itemId?, title?, notes?, periodType?, period?, status?, taskIds? }
+  payload: jsonb("payload").notNull(),
+  rationale: text("rationale"),
+  status: suggestionStatusEnum("status").notNull().default("pending"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const roadmapNotes = pgTable("roadmap_notes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  projectId: uuid("project_id").references(() => projects.id, { onDelete: "cascade" }),
+  year: integer("year").notNull(),
+  kind: text("kind").notNull(), // "ai_notes" | "analysis"
+  body: text("body").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
