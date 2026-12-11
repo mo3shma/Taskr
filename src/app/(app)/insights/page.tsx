@@ -5,11 +5,12 @@ import { AiPanel } from "@/components/ai-panel";
 import { C, Donut, HeatStrip, Kpi, Legend, StackBars, Trend } from "@/components/charts";
 import { loadInsights } from "@/lib/insights-data";
 import { BOARD_COLUMNS } from "@/lib/tasks";
+import { loadAiRead } from "@/lib/ai-cache";
 import { aiRead, askQuestion } from "./actions";
 
 export default async function InsightsPage() {
   await requireUser();
-  const d = await loadInsights();
+  const [d, cached] = await Promise.all([loadInsights(), loadAiRead()]);
   const k = d.kpi;
   const total = k.open + k.done;
   const rate = total ? Math.round((k.done / total) * 100) : 0;
@@ -68,7 +69,7 @@ export default async function InsightsPage() {
         </div>
 
         <div className="grid content-start gap-4">
-          <AiPanel enabled={aiEnabled()} read={aiRead} ask={askQuestion} />
+          <AiPanel enabled={aiEnabled()} read={aiRead} ask={askQuestion} initial={cached?.read} initialAt={cached?.at} />
           <section className="brut-card p-4">
             <h2 className="mb-2 text-lg font-bold">Due this week</h2>
             <ul className="grid gap-1.5 text-sm">

@@ -19,8 +19,9 @@ function CalloutCard({ c }: { c: Callout }) {
   );
 }
 
-export function AiPanel({ enabled, read, ask }: { enabled: boolean; read: () => Promise<AiRead>; ask: (q: string) => Promise<AiResult> }) {
-  const [res, setRes] = useState<AiRead | null>(null);
+export function AiPanel({ enabled, read, ask, initial, initialAt }: { enabled: boolean; read: () => Promise<AiRead>; ask: (q: string) => Promise<AiResult>; initial?: AiRead | null; initialAt?: string | null }) {
+  const [res, setRes] = useState<AiRead | null>(initial ?? null);
+  const [at, setAt] = useState<string | null>(initialAt ?? null);
   const [answer, setAnswer] = useState<AiResult | null>(null);
   const [q, setQ] = useState("");
   const [pending, start] = useTransition();
@@ -28,13 +29,14 @@ export function AiPanel({ enabled, read, ask }: { enabled: boolean; read: () => 
     <section className="brut-card grid content-start gap-3 p-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-lg font-bold"><Sparkles size={18} /> AI read</h2>
-        <button disabled={!enabled || pending} onClick={() => start(async () => setRes(await read()))} className="brut-btn disabled:opacity-50">{pending ? "Thinking…" : res ? "Refresh" : "Generate"}</button>
+        <button disabled={!enabled || pending} onClick={() => start(async () => { setRes(await read()); setAt(new Date().toISOString()); })} className="brut-btn disabled:opacity-50">{pending ? "Thinking…" : res ? "Refresh" : "Generate"}</button>
       </div>
       {!enabled && <p className="font-mono text-xs">AI is off: set GEMINI_API_KEY.</p>}
       {!res && enabled && !pending && <p className="text-xs text-muted">Short callouts about risks, wins and focus, based on the numbers on this page.</p>}
       {res && !res.ok && <p className="text-sm text-red-600">{res.error}</p>}
       {res?.ok && (
         <>
+          {at && <p className="text-[11px] text-muted">Updated {at.slice(0, 16).replace("T", " ")} UTC (refreshed daily)</p>}
           {res.headline && <p className="text-base font-bold leading-snug">{res.headline}</p>}
           <ul className="grid gap-2">{(res.callouts ?? []).map((c, i) => <CalloutCard key={i} c={c} />)}</ul>
         </>

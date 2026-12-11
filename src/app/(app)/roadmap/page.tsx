@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { and, asc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { projects, roadmapSuggestions, tasks } from "@/db/schema";
 import { requireUser } from "@/lib/session";
@@ -37,8 +37,10 @@ export default async function RoadmapPage({ searchParams }: { searchParams: Prom
     db.select().from(roadmapSuggestions).where(and(eq(roadmapSuggestions.status, "pending"), eq(roadmapSuggestions.year, year), projectId ? eq(roadmapSuggestions.projectId, projectId) : sql`true`)).orderBy(asc(roadmapSuggestions.createdAt)),
     db.select({ id: tasks.id, title: tasks.title }).from(tasks)
       .where(and(sql`${tasks.parentId} is null`, ne(tasks.status, "done"), projectId ? eq(tasks.projectId, projectId) : sql`true`))
-      .orderBy(sql`${tasks.dueEnd} asc nulls last`).limit(200),
+      .orderBy(sql`${tasks.dueEnd} asc nulls last`).limit(40),
   ]);
+  const linkedIds = [...new Set(items.flatMap((i) => i.taskIds))];
+  const linkedTitles = new Map(linkedIds.length ? (await db.select({ id: tasks.id, title: tasks.title, status: tasks.status }).from(tasks).where(inArray(tasks.id, linkedIds))).map((t) => [t.id, `${t.title.slice(0, 70)}${t.status === "done" ? " (done)" : ""}`]) : []);
 
   const q = (y: number, p: string | null) => `/roadmap?year=${y}${p ? `&project=${p}` : ""}`;
   const yearItems = items.filter((i) => i.periodType === "year");
@@ -61,7 +63,7 @@ export default async function RoadmapPage({ searchParams }: { searchParams: Prom
             <label className="grid gap-1 text-xs font-bold">Linked tasks (hold Ctrl or Cmd for several)
               <select name="taskIds" multiple defaultValue={i.taskIds} className="min-h-32 border-2 border-ink bg-card p-1 text-xs">
                 {candidateTasks.map((t) => <option key={t.id} value={t.id}>{t.title.slice(0, 80)}</option>)}
-                {i.taskIds.filter((id) => !candidateTasks.some((t) => t.id === id)).map((id) => <option key={id} value={id}>(done or other project) {id.slice(0, 8)}</option>)}
+                {i.taskIds.filter((id) => !candidateTasks.some((t) => t.id === id)).map((id) => <option key={id} value={id}>{linkedTitles.get(id) ?? id.slice(0, 8)}</option>)}
               </select>
             </label>
             <div className="flex gap-2">

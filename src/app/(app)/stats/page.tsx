@@ -29,22 +29,23 @@ function Bars({ title, data, color = "var(--blue)" }: { title: string; data: { l
 export default async function StatsPage() {
   await requireUser();
   const [totals, bySection, byLabel, byRegion, load, weekly] = await Promise.all([
-    db.execute(sql`select count(*)::int total, count(*) filter (where status <> 'done')::int open, count(*) filter (where status = 'done')::int done, count(*) filter (where status <> 'done' and due_end < current_date)::int overdue from tasks`),
-    db.execute(sql`select coalesce(section::text, 'none') k, count(*) filter (where status <> 'done')::int open from tasks group by 1`),
-    db.execute(sql`select o.name k, count(*)::int n from tasks t join task_option_links l on l.task_id = t.id join task_options o on o.id = l.option_id where o.kind = 'label' and t.status <> 'done' group by 1 order by 2 desc`),
-    db.execute(sql`select o.name k, count(*)::int n from tasks t join task_option_links l on l.task_id = t.id join task_options o on o.id = l.option_id where o.kind = 'region' and t.status <> 'done' group by 1 order by 2 desc limit 10`),
-    db.execute(sql`select u.name k, count(*) filter (where t.status <> 'done')::int open, count(*) filter (where t.status <> 'done' and t.due_end < current_date)::int overdue from task_assignees a join "user" u on u.id = a.user_id join tasks t on t.id = a.task_id where a.role = 'assignee' group by 1 order by 2 desc limit 20`),
-    db.execute(sql`select to_char(w, 'MM-DD') k, (select count(*)::int from tasks where created_at >= w and created_at < w + interval '7 days') created, (select count(*)::int from tasks where completed_at >= w and completed_at < w + interval '7 days') completed from generate_series(date_trunc('week', now()) - interval '7 weeks', date_trunc('week', now()), interval '1 week') w order by w`),
+    db.execute(sql`select count(*)::int total, count(*) filter (where status <> 'done')::int open, count(*) filter (where status = 'done')::int done, count(*) filter (where status <> 'done' and due_end < current_date)::int overdue from tasks where parent_id is null`),
+    db.execute(sql`select coalesce(section::text, 'none') k, count(*) filter (where status <> 'done')::int open, count(*) filter (where status = 'done')::int done from tasks where parent_id is null group by 1`),
+    db.execute(sql`select o.name k, count(*)::int n from tasks t join task_option_links l on l.task_id = t.id join task_options o on o.id = l.option_id where o.kind = 'label' and t.parent_id is null and t.status <> 'done' group by 1 order by 2 desc`),
+    db.execute(sql`select o.name k, count(*)::int n from tasks t join task_option_links l on l.task_id = t.id join task_options o on o.id = l.option_id where o.kind = 'region' and t.parent_id is null and t.status <> 'done' group by 1 order by 2 desc limit 10`),
+    db.execute(sql`select u.name k, count(*) filter (where t.status <> 'done')::int open, count(*) filter (where t.status <> 'done' and t.due_end < current_date)::int overdue from task_assignees a join "user" u on u.id = a.user_id join tasks t on t.id = a.task_id where a.role = 'assignee' and t.parent_id is null group by 1 order by 2 desc limit 20`),
+    db.execute(sql`select to_char(w, 'MM-DD') k, (select count(*)::int from tasks where parent_id is null and created_at >= w and created_at < w + interval '7 days') created, (select count(*)::int from tasks where parent_id is null and completed_at >= w and completed_at < w + interval '7 days') completed from generate_series(date_trunc('week', now()) - interval '7 weeks', date_trunc('week', now()), interval '1 week') w order by w`),
   ]);
 
   const t = rowsOf<{ total: number; open: number; done: number; overdue: number }>(totals)[0];
-  const sections = rowsOf<{ k: string; open: number }>(bySection);
+  const sections = rowsOf<{ k: string; open: number; done: number }>(bySection);
   const wk = rowsOf<{ k: string; created: number; completed: number }>(weekly);
   const wmax = Math.max(1, ...wk.flatMap((w) => [w.created, w.completed]));
 
   return (
     <div className="grid max-w-5xl gap-4">
       <h1 className="text-2xl font-bold">Stats</h1>
+      <p className="-mt-2 text-xs text-muted">Top-level tasks only (sub-tasks are not counted), same as AI insights.</p>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {([["Total", t.total, "var(--card)"], ["Open", t.open, "var(--blue)"], ["Done", t.done, "var(--green)"], ["Overdue", t.overdue, t.overdue ? "#ff5c5c" : "var(--card)"]] as const).map(([l, n, c]) => (
           <div key={l} className="brut-card p-3 text-[#111]" style={{ background: c }}>
@@ -56,8 +57,8 @@ export default async function StatsPage() {
 
       <div className="grid gap-4 md:grid-cols-2">
         <Bars
-          title="Open tasks by section"
-          data={BOARD_COLUMNS.map((c) => ({ label: c.label, value: sections.find((s) => s.k === c.value)?.open ?? 0, color: c.color }))}
+          title="Tasks by section (open + done)"
+          data={BOARD_COLUMNS.map((c) => { const r = sections.find((s) => s.k === c.value); return { label: `${c.label}${r?.done ? ` (${r.done} done)` : ""}`, value: (r?.open ?? 0) + (r?.done ?? 0), color: c.color }; })}
         />
         <Bars title="Open tasks by department" data={rowsOf<{ k: string; n: number }>(byLabel).map((r) => ({ label: r.k, value: r.n }))} color="var(--pink)" />
         <Bars title="Open tasks by region (top 10)" data={rowsOf<{ k: string; n: number }>(byRegion).map((r) => ({ label: r.k, value: r.n }))} color="var(--orange)" />

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { desc, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { invites, user } from "@/db/schema";
@@ -39,6 +40,8 @@ export default async function AdminPage() {
         </label>
         <button className="brut-btn">Invite</button>
       </form>
+
+      <Link href="/admin/data" className="brut-flat w-fit px-3 py-2 text-sm font-semibold">Data tools: backup, delete all tasks, simulate</Link>
 
       <ImportPanel configured={!!process.env.NOTION_TOKEN} run={runNotionImport} remove={removeNotionImport} />
 
