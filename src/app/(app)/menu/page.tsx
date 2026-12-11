@@ -1,8 +1,23 @@
-export default function Page() {
+import Link from "next/link";
+import { CalendarDays, BarChart3, Users } from "lucide-react";
+import { ThemeToggle } from "@/components/app-shell";
+import { SignOut } from "@/components/sign-out";
+import { requireUser } from "@/lib/session";
+
+export default async function MenuPage() {
+  const me = await requireUser();
+  const link = "brut-card flex min-h-14 items-center gap-3 px-4 font-bold";
   return (
-    <div className="brut-card max-w-xl p-6">
-      <h1 className="text-3xl font-bold">Menu</h1>
-      <p className="mt-2 font-mono text-sm text-muted">Coming soon.</p>
+    <div className="grid max-w-md gap-4">
+      <div>
+        <h1 className="text-3xl font-bold">Menu</h1>
+        <p className="font-mono text-sm text-muted">{me.name} · {(me as { role?: string }).role}</p>
+      </div>
+      <Link href="/calendar" className={link}><CalendarDays size={20} /> Calendar</Link>
+      <Link href="/stats" className={link}><BarChart3 size={20} /> Stats</Link>
+      {(me as { role?: string }).role === "admin" && <Link href="/admin" className={link}><Users size={20} /> Users and invites</Link>}
+      <ThemeToggle />
+      <SignOut />
     </div>
   );
 }

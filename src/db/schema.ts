@@ -1,5 +1,5 @@
 import {
-  pgTable, pgEnum, text, timestamp, boolean, integer, doublePrecision, date, jsonb, primaryKey, uuid, uniqueIndex,
+  pgTable, pgEnum, text, timestamp, boolean, integer, doublePrecision, date, jsonb, primaryKey, uuid, uniqueIndex, index,
 } from "drizzle-orm/pg-core";
 
 // ---------- Enums ----------
@@ -112,18 +112,24 @@ export const tasks = pgTable("tasks", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
   completedAt: timestamp("completed_at"),
-});
+}, (t) => [
+  index("tasks_section_pos_idx").on(t.section, t.position),
+  index("tasks_status_due_idx").on(t.status, t.dueEnd),
+  index("tasks_project_idx").on(t.projectId),
+  index("tasks_parent_idx").on(t.parentId),
+  index("tasks_created_idx").on(t.createdAt),
+]);
 
 export const taskAssignees = pgTable("task_assignees", {
   taskId: uuid("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
   userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
   role: assigneeRoleEnum("role").notNull().default("assignee"),
-}, (t) => [primaryKey({ columns: [t.taskId, t.userId] })]);
+}, (t) => [primaryKey({ columns: [t.taskId, t.userId] }), index("task_assignees_user_idx").on(t.userId)]);
 
 export const taskOptionLinks = pgTable("task_option_links", {
   taskId: uuid("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
   optionId: uuid("option_id").notNull().references(() => taskOptions.id, { onDelete: "cascade" }),
-}, (t) => [primaryKey({ columns: [t.taskId, t.optionId] })]);
+}, (t) => [primaryKey({ columns: [t.taskId, t.optionId] }), index("task_option_links_option_idx").on(t.optionId)]);
 
 export const taskDependencies = pgTable("task_dependencies", {
   taskId: uuid("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
@@ -145,7 +151,7 @@ export const activity = pgTable("activity", {
   action: text("action").notNull(),
   diff: jsonb("diff"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
-});
+}, (t) => [index("activity_task_idx").on(t.taskId)]);
 
 export const attachments = pgTable("attachments", {
   id: uuid("id").primaryKey().defaultRandom(),

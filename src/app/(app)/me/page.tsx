@@ -42,7 +42,7 @@ export default async function MyDashboard({ searchParams }: { searchParams: Prom
     .leftJoin(projects, eq(projects.id, tasks.projectId))
     .where(eq(taskAssignees.userId, me.id))
     .orderBy(asc(tasks.dueEnd))
-    .limit(1000);
+    .limit(300);
 
   const [labelOptions, projectList] = await Promise.all([
     db.select({ name: taskOptions.name }).from(taskOptions).where(eq(taskOptions.kind, "label")).orderBy(asc(taskOptions.name)),
