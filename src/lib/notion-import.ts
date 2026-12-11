@@ -3,7 +3,7 @@ import "server-only";
 import { eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
-  placeholderClaims, projects, taskAssignees, taskOptionLinks, taskOptions, tasks, user,
+  attachments, placeholderClaims, projects, taskAssignees, taskOptionLinks, taskOptions, tasks, user,
 } from "@/db/schema";
 
 const NOTION = process.env.NOTION_API_BASE || "https://api.notion.com/v1";
@@ -38,7 +38,7 @@ const SECTION: Record<string, string> = {
   "closed - weekly meeting only": "closed_weekly_meeting", hold: "hold", "in progress": "in_progress", done: "done",
 };
 
-export type ImportResult = { tasks: number; skippedExisting: number; subtasks: number; people: number; placeholders: number; projects: number; options: number };
+export type ImportResult = { linksAdded: number; tasks: number; skippedExisting: number; subtasks: number; people: number; placeholders: number; projects: number; options: number };
 
 export async function importFromNotion(adminId: string): Promise<ImportResult> {
   const ds = process.env.NOTION_TASKS_DATA_SOURCE_ID || DEFAULT_DS;
@@ -179,7 +179,23 @@ export async function importFromNotion(adminId: string): Promise<ImportResult> {
   for (let i = 0; i < assigneeRows.length; i += 500) await db.insert(taskAssignees).values(assigneeRows.slice(i, i + 500)).onConflictDoNothing();
   for (let i = 0; i < linkRows.length; i += 500) await db.insert(taskOptionLinks).values(linkRows.slice(i, i + 500)).onConflictDoNothing();
 
+  // 7. Notion "Files": only external URLs can be kept as links (Notion-hosted file URLs expire after an hour)
+  let linksAdded = 0;
+  for (const pg of pages) {
+    const files = ((pg.properties["Files"]?.files as any[]) ?? []).filter((f) => f.type === "external" && f.external?.url);
+    if (!files.length) continue;
+    const [t] = await db.select({ id: tasks.id }).from(tasks).where(eq(tasks.notionPageId, pg.id)).limit(1);
+    if (!t) continue;
+    const have = new Set((await db.select({ u: attachments.url }).from(attachments).where(eq(attachments.taskId, t.id))).map((r) => r.u));
+    for (const f of files) {
+      if (have.has(f.external.url)) continue;
+      await db.insert(attachments).values({ taskId: t.id, url: f.external.url, name: String(f.name || new URL(f.external.url).hostname).slice(0, 200), uploadedBy: adminId });
+      linksAdded++;
+    }
+  }
+
   return {
+    linksAdded,
     tasks: fresh.length, skippedExisting: pages.length - fresh.length, subtasks, people: notionPeople.size,
     placeholders, projects: projectMap.size, options: uniq.length,
   };

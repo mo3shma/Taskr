@@ -1,15 +1,25 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { asc, desc, eq, ne, sql } from "drizzle-orm";
-import { ArrowLeft, X } from "lucide-react";
+import { ArrowLeft, FileSpreadsheet, FileText, Image as ImageIcon, Link2, Presentation, X } from "lucide-react";
 import { db } from "@/db";
 import {
-  activity, comments, projects, taskAssignees, taskDependencies, taskOptionLinks, taskOptions, tasks, user,
+  activity, attachments, comments, projects, taskAssignees, taskDependencies, taskOptionLinks, taskOptions, tasks, user,
 } from "@/db/schema";
 import { TaskForm } from "@/components/task-form";
 import { requireUser } from "@/lib/session";
 import { SECTIONS } from "@/lib/tasks";
-import { addBlocker, addComment, addSubtask, deleteComment, deleteTask, removeBlocker, toggleSubtask, updateTask } from "../actions";
+import { addBlocker, addComment, addLink, deleteLink, addSubtask, deleteComment, deleteTask, removeBlocker, toggleSubtask, updateTask } from "../actions";
+
+function LinkIcon({ url }: { url: string }) {
+  const u = url.toLowerCase();
+  const p = { size: 16, className: "shrink-0" };
+  if (u.includes("docs.google.com/spreadsheets") || /\.(xlsx?|csv)(\?|$)/.test(u)) return <FileSpreadsheet {...p} />;
+  if (u.includes("docs.google.com/presentation") || /\.(pptx?)(\?|$)/.test(u)) return <Presentation {...p} />;
+  if (u.includes("docs.google.com/document") || /\.(docx?|pdf|txt)(\?|$)/.test(u)) return <FileText {...p} />;
+  if (/\.(png|jpe?g|gif|webp|svg)(\?|$)/.test(u)) return <ImageIcon {...p} />;
+  return <Link2 {...p} />;
+}
 
 export default async function TaskPage({ params }: { params: Promise<{ id: string }> }) {
   const me = await requireUser();
@@ -18,7 +28,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   const [task] = await db.select().from(tasks).where(eq(tasks.id, id));
   if (!task) notFound();
 
-  const [people, options, projectList, links, assigned, subtasks, blockers, candidates, log, thread] = await Promise.all([
+  const [people, options, projectList, links, assigned, subtasks, blockers, candidates, log, thread, links2] = await Promise.all([
     db.select({ id: user.id, name: user.name }).from(user).orderBy(asc(user.name)),
     db.select().from(taskOptions).orderBy(asc(taskOptions.name)),
     db.select({ id: projects.id, name: projects.name }).from(projects).orderBy(asc(projects.name)),
@@ -47,6 +57,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       .leftJoin(user, eq(user.id, comments.userId))
       .where(eq(comments.taskId, id))
       .orderBy(asc(comments.createdAt)),
+    db.select().from(attachments).where(eq(attachments.taskId, id)).orderBy(asc(attachments.createdAt)),
   ]);
 
   const readOnly = (me as { role?: string }).role === "viewer";
@@ -109,6 +120,30 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
             </select>
             <input name="due" type="date" aria-label="Due date" className={inline} />
             <button className="brut-btn">Add</button>
+          </form>
+        )}
+      </section>
+
+      <section className="brut-card p-4">
+        <h2 className="mb-3 text-sm font-bold">Links and files ({links2.length})</h2>
+        <ul className="grid gap-1.5">
+          {links2.length === 0 && <li className="font-mono text-xs text-muted">No links yet. Paste a Google Drive or any web link.</li>}
+          {links2.map((a) => (
+            <li key={a.id} className="flex items-center gap-2 border border-ink/40 px-2 py-1.5 text-sm">
+              <LinkIcon url={a.url} />
+              <a href={a.url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 truncate font-semibold hover:underline" title={a.url}>{a.name}</a>
+              {!readOnly && (
+                <form action={deleteLink}><input type="hidden" name="id" value={a.id} /><button className="flex size-6 items-center justify-center border border-ink" aria-label={`Remove ${a.name}`}><X size={14} /></button></form>
+              )}
+            </li>
+          ))}
+        </ul>
+        {!readOnly && (
+          <form action={addLink} className="mt-3 flex flex-wrap gap-2">
+            <input type="hidden" name="taskId" value={id} />
+            <input name="url" required placeholder="Paste a link (Google Drive, etc.)" className={`${inline} min-w-48 flex-[2]`} />
+            <input name="name" placeholder="Title (optional)" className={`${inline} min-w-32 flex-1`} />
+            <button className="brut-btn">Add link</button>
           </form>
         )}
       </section>
