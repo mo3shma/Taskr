@@ -15,6 +15,7 @@ export default async function BoardPage() {
       status: tasks.status,
       priority: tasks.priority,
       dueEnd: tasks.dueEnd,
+      createdAt: sql<string>`to_char(${tasks.createdAt}, 'YYYY-MM-DD')`,
       position: tasks.position,
       assignee: sql<string | null>`(select u.name from ${taskAssignees} ta join ${user} u on u.id = ta.user_id where ta.task_id = ${tasks.id} and ta.role = 'assignee' limit 1)`,
       project: projects.name,
@@ -26,10 +27,11 @@ export default async function BoardPage() {
     .orderBy(asc(tasks.position));
 
   const today = new Date().toISOString().slice(0, 10);
-  const data: BoardTask[] = rows.map((r) => ({
-    ...r,
-    overdue: !!r.dueEnd && r.dueEnd < today && r.status !== "done",
-  }));
+  const data: BoardTask[] = rows.map((r) => {
+    const overdue = !!r.dueEnd && r.dueEnd < today && r.status !== "done";
+    const overdueDays = overdue ? Math.max(1, Math.round((Date.parse(today) - Date.parse(r.dueEnd!)) / 86400000)) : 0;
+    return { ...r, overdue, overdueDays };
+  });
 
   return <Board initial={data} canEdit={(me as { role?: string }).role !== "viewer"} />;
 }

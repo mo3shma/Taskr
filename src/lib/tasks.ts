@@ -1,12 +1,12 @@
 export const SECTIONS = [
-  { value: "sprint_backlog", label: "Sprint Backlog", color: "var(--blue)" },
-  { value: "product_backlog", label: "Product Backlog", color: "var(--accent)" },
-  { value: "tech_issues", label: "Tech Issues", color: "var(--pink)" },
-  { value: "uat", label: "UAT", color: "var(--orange)" },
-  { value: "closed_weekly_meeting", label: "Closed - Weekly Meeting Only", color: "var(--muted)" },
-  { value: "hold", label: "Hold", color: "var(--muted)" },
-  { value: "in_progress", label: "In Progress", color: "var(--green)" },
-  { value: "done", label: "Done", color: "var(--green)" },
+  { value: "sprint_backlog", label: "Sprint Backlog", color: "#ffa95c" },
+  { value: "product_backlog", label: "Product Backlog", color: "#7ab7ff" },
+  { value: "tech_issues", label: "Tech Issues", color: "#ff8fb1" },
+  { value: "uat", label: "UAT", color: "#c8a27a" },
+  { value: "closed_weekly_meeting", label: "Closed - Weekly Meeting Only", color: "#c9a7ff" },
+  { value: "hold", label: "Hold", color: "#ffe066" },
+  { value: "in_progress", label: "In Progress", color: "#7be0a0" },
+  { value: "done", label: "Done", color: "#5ed6c7" },
 ] as const;
 
 export type Section = (typeof SECTIONS)[number]["value"];
@@ -28,6 +28,8 @@ export type BoardTask = {
   status: "not_started" | "in_progress" | "done";
   priority: "low" | "medium" | "high";
   dueEnd: string | null;
+  createdAt: string;
+  overdueDays: number;
   position: number;
   assignee: string | null;
   project: string | null;
