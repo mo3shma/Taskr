@@ -31,5 +31,20 @@ export type BoardTask = {
   position: number;
   assignee: string | null;
   project: string | null;
+  labels: string | null;
   overdue: boolean;
 };
+
+export const TASK_TYPES = [
+  { value: "default", label: "Default task" },
+  { value: "approval", label: "Approval" },
+  { value: "milestone", label: "Milestone" },
+] as const;
+
+export const TRIAGE = [
+  { value: "", label: "None" },
+  { value: "inbox", label: "Inbox" },
+  { value: "upcoming", label: "Upcoming" },
+] as const;
+
+export type Option = { id: string; name: string; kind: string };

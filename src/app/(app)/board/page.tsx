@@ -1,6 +1,6 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { projects, taskAssignees, tasks, user } from "@/db/schema";
+import { projects, taskAssignees, taskOptionLinks, taskOptions, tasks, user } from "@/db/schema";
 import { requireUser } from "@/lib/session";
 import type { BoardTask } from "@/lib/tasks";
 import { Board } from "@/components/board";
@@ -18,6 +18,7 @@ export default async function BoardPage() {
       position: tasks.position,
       assignee: sql<string | null>`(select u.name from ${taskAssignees} ta join ${user} u on u.id = ta.user_id where ta.task_id = ${tasks.id} and ta.role = 'assignee' limit 1)`,
       project: projects.name,
+      labels: sql<string | null>`(select string_agg(o.name, ', ' order by o.name) from ${taskOptionLinks} l join ${taskOptions} o on o.id = l.option_id where l.task_id = ${tasks.id} and o.kind = 'label')`,
     })
     .from(tasks)
     .leftJoin(projects, eq(projects.id, tasks.projectId))

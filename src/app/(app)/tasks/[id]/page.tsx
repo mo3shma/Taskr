@@ -1,12 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { desc, eq } from "drizzle-orm";
-import { ArrowLeft } from "lucide-react";
+import { asc, desc, eq, ne } from "drizzle-orm";
+import { ArrowLeft, X } from "lucide-react";
 import { db } from "@/db";
-import { tasks, activity, user } from "@/db/schema";
+import {
+  activity, projects, taskAssignees, taskDependencies, taskOptionLinks, taskOptions, tasks, user,
+} from "@/db/schema";
+import { TaskForm } from "@/components/task-form";
 import { requireUser } from "@/lib/session";
-import { PRIORITIES, SECTIONS, STATUSES } from "@/lib/tasks";
-import { deleteTask, updateTask } from "../actions";
+import { SECTIONS } from "@/lib/tasks";
+import { addBlocker, addSubtask, deleteTask, removeBlocker, updateTask } from "../actions";
 
 export default async function TaskPage({ params }: { params: Promise<{ id: string }> }) {
   const me = await requireUser();
@@ -14,63 +17,103 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const [task] = await db.select().from(tasks).where(eq(tasks.id, id));
   if (!task) notFound();
-  const log = await db
-    .select({ action: activity.action, at: activity.createdAt, who: user.name, diff: activity.diff })
-    .from(activity)
-    .leftJoin(user, eq(user.id, activity.userId))
-    .where(eq(activity.taskId, id))
-    .orderBy(desc(activity.createdAt))
-    .limit(30);
+
+  const [people, options, projectList, links, assigned, subtasks, blockers, candidates, log] = await Promise.all([
+    db.select({ id: user.id, name: user.name }).from(user).orderBy(asc(user.name)),
+    db.select().from(taskOptions).orderBy(asc(taskOptions.name)),
+    db.select({ id: projects.id, name: projects.name }).from(projects).orderBy(asc(projects.name)),
+    db.select({ id: taskOptionLinks.optionId }).from(taskOptionLinks).where(eq(taskOptionLinks.taskId, id)),
+    db.select().from(taskAssignees).where(eq(taskAssignees.taskId, id)),
+    db.select({ id: tasks.id, title: tasks.title, status: tasks.status }).from(tasks).where(eq(tasks.parentId, id)).orderBy(asc(tasks.createdAt)),
+    db
+      .select({ id: tasks.id, title: tasks.title })
+      .from(taskDependencies)
+      .innerJoin(tasks, eq(tasks.id, taskDependencies.blockedById))
+      .where(eq(taskDependencies.taskId, id)),
+    db.select({ id: tasks.id, title: tasks.title }).from(tasks).where(ne(tasks.id, id)).orderBy(desc(tasks.createdAt)).limit(300),
+    db
+      .select({ action: activity.action, at: activity.createdAt, who: user.name })
+      .from(activity)
+      .leftJoin(user, eq(user.id, activity.userId))
+      .where(eq(activity.taskId, id))
+      .orderBy(desc(activity.createdAt))
+      .limit(30),
+  ]);
+
   const readOnly = (me as { role?: string }).role === "viewer";
-  const field = "min-h-12 w-full border-2 border-ink bg-card px-3 text-base disabled:opacity-70";
+  const field = "min-h-12 w-full border-2 border-ink bg-card px-3 text-base";
+  const section = SECTIONS.find((s) => s.value === task.section);
 
   return (
     <div className="grid max-w-3xl gap-6">
       <Link href="/board" className="inline-flex min-h-12 items-center gap-2 font-bold">
         <ArrowLeft size={20} /> Back to board
       </Link>
+      <p className="font-mono text-sm text-muted">{section?.label}</p>
 
-      <form action={updateTask} className="brut-card grid gap-4 p-4 md:p-6">
-        <input type="hidden" name="id" value={task.id} />
-        <label className="grid gap-1 text-sm font-bold">
-          Title
-          <input name="title" defaultValue={task.title} required disabled={readOnly} className={`${field} text-xl font-bold`} />
-        </label>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="grid gap-1 text-sm font-bold">
-            Section
-            <select name="section" defaultValue={task.section} disabled={readOnly} className={field}>
-              {SECTIONS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-            </select>
-          </label>
-          <label className="grid gap-1 text-sm font-bold">
-            Completed?
-            <select name="status" defaultValue={task.status} disabled={readOnly} className={field}>
-              {STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-            </select>
-          </label>
-          <label className="grid gap-1 text-sm font-bold">
-            Priority
-            <select name="priority" defaultValue={task.priority} disabled={readOnly} className={field}>
-              {PRIORITIES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-            </select>
-          </label>
-          <label className="grid gap-1 text-sm font-bold">
-            Due
-            <input name="dueEnd" type="date" defaultValue={task.dueEnd ?? ""} disabled={readOnly} className={field} />
-          </label>
-        </div>
-        <label className="grid gap-1 text-sm font-bold">
-          Description (markdown)
-          <textarea name="description" rows={8} defaultValue={task.description ?? ""} disabled={readOnly} className={`${field} py-2 font-mono text-sm`} />
-        </label>
+      <TaskForm
+        action={updateTask}
+        readOnly={readOnly}
+        people={people}
+        options={options}
+        projects={projectList}
+        values={{
+          ...task,
+          assignees: assigned.filter((a) => a.role === "assignee").map((a) => a.userId),
+          collaborators: assigned.filter((a) => a.role === "collaborator").map((a) => a.userId),
+          options: links.map((l) => l.id),
+        }}
+      >
+        <button formAction={deleteTask} className="brut-btn !bg-pink" formNoValidate>Delete</button>
+      </TaskForm>
+
+      <section className="brut-card p-4">
+        <h2 className="mb-3 text-xl font-bold">Sub-tasks ({subtasks.length})</h2>
+        <ul className="grid gap-2">
+          {subtasks.map((s) => (
+            <li key={s.id}>
+              <Link href={`/tasks/${s.id}`} className="flex min-h-12 items-center gap-2 border-2 border-ink px-3 font-bold">
+                <span className="font-mono text-xs">{s.status === "done" ? "[x]" : "[ ]"}</span> {s.title}
+              </Link>
+            </li>
+          ))}
+        </ul>
         {!readOnly && (
-          <div className="flex flex-wrap gap-3">
-            <button className="brut-btn">Save</button>
-            <button formAction={deleteTask} className="brut-btn !bg-pink" formNoValidate>Delete</button>
-          </div>
+          <form action={addSubtask} className="mt-3 flex gap-2">
+            <input type="hidden" name="parentId" value={id} />
+            <input name="title" required placeholder="Add a sub-task" className={field} />
+            <button className="brut-btn">Add</button>
+          </form>
         )}
-      </form>
+      </section>
+
+      <section className="brut-card p-4">
+        <h2 className="mb-3 text-xl font-bold">Blocked by ({blockers.length})</h2>
+        <ul className="grid gap-2">
+          {blockers.map((b) => (
+            <li key={b.id} className="flex items-center gap-2">
+              <Link href={`/tasks/${b.id}`} className="flex min-h-12 flex-1 items-center border-2 border-ink px-3 font-bold">{b.title}</Link>
+              {!readOnly && (
+                <form action={removeBlocker}>
+                  <input type="hidden" name="taskId" value={id} />
+                  <input type="hidden" name="blockedById" value={b.id} />
+                  <button className="flex size-12 items-center justify-center border-2 border-ink" aria-label="Remove blocker"><X size={18} /></button>
+                </form>
+              )}
+            </li>
+          ))}
+        </ul>
+        {!readOnly && (
+          <form action={addBlocker} className="mt-3 flex gap-2">
+            <input type="hidden" name="taskId" value={id} />
+            <select name="blockedById" required className={field} defaultValue="">
+              <option value="" disabled>Pick a task (300 most recent)</option>
+              {candidates.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+            </select>
+            <button className="brut-btn">Add</button>
+          </form>
+        )}
+      </section>
 
       <section className="brut-card p-4">
         <h2 className="mb-3 text-xl font-bold">Activity</h2>
