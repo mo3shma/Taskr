@@ -207,3 +207,11 @@ export const roadmapNotes = pgTable("roadmap_notes", {
   body: text("body").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
+
+// ---------- Notion import ----------
+// Imported teammates who have not signed up yet. user.id starts with "ph_"; on sign-up with the same email their tasks move to the real account.
+export const placeholderClaims = pgTable("placeholder_claims", {
+  userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
+  realEmail: text("real_email"),
+  notionUserId: text("notion_user_id").notNull(),
+}, (t) => [index("placeholder_claims_email_idx").on(t.realEmail)]);

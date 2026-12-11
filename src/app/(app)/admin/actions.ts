@@ -25,3 +25,26 @@ export async function createInvite(formData: FormData) {
   });
   revalidatePath("/admin");
 }
+
+export async function runNotionImport(): Promise<{ ok: boolean; text: string }> {
+  const admin = await requireAdmin();
+  try {
+    const { importFromNotion } = await import("@/lib/notion-import");
+    const r = await importFromNotion(admin.id);
+    revalidatePath("/", "layout");
+    return {
+      ok: true,
+      text: `Imported ${r.tasks} tasks (${r.subtasks} sub-tasks), skipped ${r.skippedExisting} already imported. ${r.projects} projects, ${r.options} options, ${r.people} people (${r.placeholders} new placeholder members, no emails sent).`,
+    };
+  } catch (e) {
+    return { ok: false, text: e instanceof Error ? e.message : "Import failed" };
+  }
+}
+
+export async function removeNotionImport(): Promise<{ ok: boolean; text: string }> {
+  await requireAdmin();
+  const { removeImported } = await import("@/lib/notion-import");
+  const n = await removeImported();
+  revalidatePath("/", "layout");
+  return { ok: true, text: `Removed ${n} imported tasks.` };
+}
