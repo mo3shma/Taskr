@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import {
   DndContext, DragOverlay, PointerSensor, TouchSensor, closestCenter, closestCorners, useDroppable, useSensor, useSensors,
   type CollisionDetection, type DragEndEvent, type DragStartEvent,
@@ -158,6 +158,20 @@ export function Board({
   const [active, setActive] = useState<BoardTask | null>(null);
   const [tab, setTab] = useState<BoardSection>("sprint_backlog");
   const [toast, setToast] = useState("");
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [maxScroll, setMaxScroll] = useState(0);
+  const [left, setLeft] = useState(0);
+  const [overflows, setOverflows] = useState(false);
+  useEffect(() => {
+    const a = scrollRef.current;
+    if (!a) return;
+    const measure = () => { setMaxScroll(a.scrollWidth - a.clientWidth); setOverflows(a.scrollWidth > a.clientWidth + 1); };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(a);
+    Array.from(a.children).forEach((c) => ro.observe(c));
+    return () => ro.disconnect();
+  });
   const [hideDone, setHideDone] = useState(true);
   const [mine, setMine] = useState(false);
   const [who, setWho] = useState("");
@@ -315,7 +329,7 @@ export function Board({
       {toast && <div role="status" className="fixed bottom-4 left-1/2 z-50 max-w-[90vw] -translate-x-1/2 rounded-lg bg-[#111] px-4 py-2 text-sm text-white shadow-lg">{toast}</div>}
       <DndContext sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragEnd={onDragEnd}>
         <SortableContext items={order.map((v) => `sec:${v}`)} strategy={horizontalListSortingStrategy}>
-        <div className="flex gap-4 md:overflow-x-auto md:pb-6">
+        <div ref={scrollRef} onScroll={(e) => setLeft(e.currentTarget.scrollLeft)} className="flex gap-4 md:overflow-x-auto md:pb-2 md:[scrollbar-width:none] md:[&::-webkit-scrollbar]:hidden">
           {cols.map((s) => (
             <Column
               key={s.value} section={s} tasks={shown(s.value)} canEdit={canEdit} onAdd={onAdd} onStatus={onStatus}
@@ -324,6 +338,15 @@ export function Board({
           ))}
         </div>
         </SortableContext>
+        {/* Slider kept at the bottom of the screen, linked to the columns */}
+        <div className={`sticky bottom-0 z-30 -mx-1 hidden items-center gap-3 border-t border-ink/20 bg-card/95 px-3 py-1.5 backdrop-blur ${overflows ? "md:flex" : ""}`}>
+          <span className="text-xs text-muted">Scroll</span>
+          <input
+            type="range" aria-label="Scroll board sideways" min={0} max={Math.max(1, maxScroll)} step={1} value={left}
+            onChange={(e) => { const v = Number(e.target.value); setLeft(v); if (scrollRef.current) scrollRef.current.scrollLeft = v; }}
+            className="h-2 w-full cursor-pointer accent-[#2f2f2f]"
+          />
+        </div>
         <DragOverlay>
           {active && <div className="brut-card rotate-1 p-3 font-medium shadow-xl">{active.title}</div>}
         </DragOverlay>

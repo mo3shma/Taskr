@@ -81,6 +81,10 @@ function diff(before: Snap | null, after: Snap): { field: FieldKey; added: strin
 export async function emitChange(before: Snap | null, after: Snap, opts: { actorId?: string | null; chain?: string[]; depth?: number } = {}) {
   const base = { taskId: after.id, chain: opts.chain ?? [], depth: opts.depth ?? 0, actorId: opts.actorId };
   try {
+    // A parent's section change (drag, edit, automation, meeting) carries its sub-tasks along. Silent: no events for the children.
+    if (before && !after.parentId && before.section !== after.section) {
+      await db.update(tasks).set({ section: after.section as never, updatedAt: new Date() }).where(eq(tasks.parentId, after.id));
+    }
     if (!before) await fire({ ...base, type: "task_created" });
     for (const d of diff(before, after)) await fire({ ...base, type: "field_changed", field: d.field, added: d.added });
     if (before && before.status !== "done" && after.status === "done") await fire({ ...base, type: "task_completed" });
@@ -207,10 +211,6 @@ async function applyPatch(snap: Snap, patch: Record<string, unknown>, auto: Auto
   if (patch.status && patch.status !== "done") set.completedAt = null;
   await db.update(tasks).set(set).where(eq(tasks.id, snap.id));
   await db.insert(activity).values({ taskId: snap.id, userId: null, action: `automation “${auto.name}” changed ${Object.keys(patch).join(", ")}` });
-  // A parent's sections change carries its sub-tasks along (no events, so nothing re-triggers).
-  if (!snap.parentId && "section" in patch) {
-    await db.update(tasks).set({ section: patch.section as never, updatedAt: new Date() }).where(eq(tasks.parentId, snap.id));
-  }
   const after = (await snapshotTask(snap.id))!;
   await emitChange(snap, after, { chain: [...(event?.chain ?? []), auto.id], depth: (event?.depth ?? 0) + 1 });
   return after;

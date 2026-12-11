@@ -1,3 +1,4 @@
+export {};
 /* Year simulation through the real library (src/lib/sim.ts) and real automation engine. LOCAL Postgres only.
    Run: DATABASE_URL=postgres://postgres@localhost:5433/<db> npx tsx scripts/yearsim.ts   (needs a stub node_modules/server-only) */
 const url = process.env.DATABASE_URL ?? "";
