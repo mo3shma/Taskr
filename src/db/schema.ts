@@ -95,7 +95,7 @@ export const tasks = pgTable("tasks", {
   id: uuid("id").primaryKey().defaultRandom(),
   title: text("title").notNull(),
   description: text("description"),
-  section: sectionEnum("section").notNull().default("product_backlog"),
+  section: sectionEnum("section"),
   status: statusEnum("status").notNull().default("not_started"),
   priority: priorityEnum("priority").notNull().default("medium"),
   taskType: taskTypeEnum("task_type").notNull().default("default"),

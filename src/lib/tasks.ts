@@ -10,6 +10,9 @@ export const SECTIONS = [
 ] as const;
 
 export type Section = (typeof SECTIONS)[number]["value"];
+export const NO_SECTION = { value: "none", label: "No section", color: "#d9d3c3" } as const;
+export type BoardSection = Section | "none";
+export const BOARD_COLUMNS = [NO_SECTION, ...SECTIONS] as const;
 export const STATUSES = [
   { value: "not_started", label: "Not started" },
   { value: "in_progress", label: "In progress" },
@@ -24,7 +27,7 @@ export const PRIORITIES = [
 export type BoardTask = {
   id: string;
   title: string;
-  section: Section;
+  section: BoardSection;
   status: "not_started" | "in_progress" | "done";
   priority: "low" | "medium" | "high";
   dueEnd: string | null;
@@ -32,6 +35,8 @@ export type BoardTask = {
   overdueDays: number;
   position: number;
   assignee: string | null;
+  people: string[];
+  labelNames: string[];
   project: string | null;
   labels: string | null;
   overdue: boolean;

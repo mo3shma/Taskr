@@ -9,7 +9,7 @@ import {
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Maximize2, Plus } from "lucide-react";
-import { SECTIONS, type BoardTask, type Section } from "@/lib/tasks";
+import { BOARD_COLUMNS, type BoardSection, type BoardTask } from "@/lib/tasks";
 import { createTask, moveTask } from "@/app/(app)/board/actions";
 
 function Card({ task }: { task: BoardTask }) {
@@ -17,7 +17,7 @@ function Card({ task }: { task: BoardTask }) {
     id: task.id,
     data: { section: task.section },
   });
-  const color = SECTIONS.find((s) => s.value === task.section)?.color ?? "var(--ink)";
+  const color = BOARD_COLUMNS.find((s) => s.value === task.section)?.color ?? "var(--ink)";
   return (
     <div
       ref={setNodeRef}
@@ -62,8 +62,8 @@ function Card({ task }: { task: BoardTask }) {
 function Column({
   section, tasks, canEdit, onAdd, className,
 }: {
-  section: (typeof SECTIONS)[number]; tasks: BoardTask[]; canEdit: boolean;
-  onAdd: (s: Section, title: string) => void; className?: string;
+  section: (typeof BOARD_COLUMNS)[number]; tasks: BoardTask[]; canEdit: boolean;
+  onAdd: (s: BoardSection, title: string) => void; className?: string;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: `col:${section.value}`, data: { section: section.value } });
   const [adding, setAdding] = useState(false);
@@ -94,7 +94,7 @@ function Column({
               className="min-h-12 w-full border-2 border-ink bg-card px-3"
             />
             <Link
-              href={`/tasks/new?section=${section.value}`}
+              href={`/tasks/new?section=${section.value === "none" ? "" : section.value}`}
               onMouseDown={(e) => e.preventDefault()}
               className="mt-1 inline-flex min-h-10 items-center font-mono text-sm underline"
             >
@@ -107,7 +107,7 @@ function Column({
               <Plus size={18} /> New task
             </button>
             <Link
-              href={`/tasks/new?section=${section.value}`}
+              href={`/tasks/new?section=${section.value === "none" ? "" : section.value}`}
               aria-label={`New ${section.label} task with all attributes`}
               title="Open full form"
               className="flex size-12 items-center justify-center border-2 border-ink bg-card"
@@ -120,11 +120,18 @@ function Column({
   );
 }
 
-export function Board({ initial, canEdit }: { initial: BoardTask[]; canEdit: boolean }) {
+export function Board({
+  initial, canEdit, meId, people, labels,
+}: { initial: BoardTask[]; canEdit: boolean; meId: string; people: { id: string; name: string }[]; labels: string[] }) {
   const [tasks, setTasks] = useState(initial);
   const [prev, setPrev] = useState(initial);
   const [active, setActive] = useState<BoardTask | null>(null);
-  const [tab, setTab] = useState<Section>("sprint_backlog");
+  const [tab, setTab] = useState<BoardSection>("sprint_backlog");
+  const [hideDone, setHideDone] = useState(true);
+  const [mine, setMine] = useState(false);
+  const [who, setWho] = useState("");
+  const [dept, setDept] = useState("");
+  const [q, setQ] = useState("");
   const [, start] = useTransition();
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -137,7 +144,15 @@ export function Board({ initial, canEdit }: { initial: BoardTask[]; canEdit: boo
     setTasks(initial);
   }
 
-  const bySection = (s: Section) => tasks.filter((t) => t.section === s).sort((a, b) => a.position - b.position);
+  const visible = (t: BoardTask) =>
+    (!hideDone || t.status !== "done") &&
+    (!mine || t.people.includes(meId)) &&
+    (!who || t.people.includes(who)) &&
+    (!dept || t.labelNames.includes(dept)) &&
+    (!q || t.title.toLowerCase().includes(q.toLowerCase()));
+  // Drag math uses all tasks in a column; only rendering is filtered.
+  const bySection = (s: BoardSection) => tasks.filter((t) => t.section === s).sort((a, b) => a.position - b.position);
+  const shown = (s: BoardSection) => bySection(s).filter(visible);
 
   function onDragStart(e: DragStartEvent) {
     setActive(tasks.find((t) => t.id === e.active.id) ?? null);
@@ -151,9 +166,9 @@ export function Board({ initial, canEdit }: { initial: BoardTask[]; canEdit: boo
     const moving = tasks.find((t) => t.id === id);
     if (!moving || id === overId) return;
 
-    let target: Section;
+    let target: BoardSection;
     let overTask: BoardTask | undefined;
-    if (overId.startsWith("col:")) target = overId.slice(4) as Section;
+    if (overId.startsWith("col:")) target = overId.slice(4) as BoardSection;
     else {
       overTask = tasks.find((t) => t.id === overId);
       if (!overTask) return;
@@ -180,7 +195,7 @@ export function Board({ initial, canEdit }: { initial: BoardTask[]; canEdit: boo
     });
   }
 
-  function onAdd(section: Section, title: string) {
+  function onAdd(section: BoardSection, title: string) {
     start(async () => {
       await createTask({ title, section });
     });
@@ -190,23 +205,50 @@ export function Board({ initial, canEdit }: { initial: BoardTask[]; canEdit: boo
     <div>
       <h1 className="mb-4 text-3xl font-bold">Tasks</h1>
 
+      <div className="mb-4 flex flex-wrap items-end gap-3">
+        <label className="grid gap-1 text-xs font-bold">
+          Search
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Task name" className="min-h-12 w-44 border-2 border-ink bg-card px-3 text-base" />
+        </label>
+        <label className="grid gap-1 text-xs font-bold">
+          Person
+          <select value={who} onChange={(e) => setWho(e.target.value)} className="min-h-12 border-2 border-ink bg-card px-3 text-base">
+            <option value="">Everyone</option>
+            {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        </label>
+        <label className="grid gap-1 text-xs font-bold">
+          Department
+          <select value={dept} onChange={(e) => setDept(e.target.value)} className="min-h-12 border-2 border-ink bg-card px-3 text-base">
+            <option value="">All</option>
+            {labels.map((l) => <option key={l} value={l}>{l}</option>)}
+          </select>
+        </label>
+        <button type="button" aria-pressed={mine} onClick={() => setMine((v) => !v)} className={`min-h-12 border-2 border-ink px-3 font-bold ${mine ? "bg-accent text-[#111]" : "bg-card"}`}>
+          Mine
+        </button>
+        <button type="button" aria-pressed={hideDone} onClick={() => setHideDone((v) => !v)} className={`min-h-12 border-2 border-ink px-3 font-bold ${hideDone ? "bg-accent text-[#111]" : "bg-card"}`}>
+          Hide completed
+        </button>
+      </div>
+
       {/* Mobile: one section at a time */}
       <div className="mb-4 flex gap-2 overflow-x-auto pb-2 md:hidden" role="tablist">
-        {SECTIONS.map((s) => (
+        {BOARD_COLUMNS.map((s) => (
           <button
             key={s.value} role="tab" aria-selected={tab === s.value} onClick={() => setTab(s.value)}
             className={`min-h-12 shrink-0 border-2 border-ink px-3 font-bold ${tab === s.value ? "bg-accent text-[#111] shadow-[3px_3px_0_0_var(--ink)]" : "bg-card"}`}
           >
-            {s.label} <span className="font-mono text-xs">{bySection(s.value).length}</span>
+            {s.label} <span className="font-mono text-xs">{shown(s.value).length}</span>
           </button>
         ))}
       </div>
 
       <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={onDragStart} onDragEnd={onDragEnd}>
         <div className="flex gap-5 md:overflow-x-auto md:pb-6">
-          {SECTIONS.map((s) => (
+          {BOARD_COLUMNS.map((s) => (
             <Column
-              key={s.value} section={s} tasks={bySection(s.value)} canEdit={canEdit} onAdd={onAdd}
+              key={s.value} section={s} tasks={shown(s.value)} canEdit={canEdit} onAdd={onAdd}
               className={tab === s.value ? "w-full md:w-72" : "hidden md:flex"}
             />
           ))}

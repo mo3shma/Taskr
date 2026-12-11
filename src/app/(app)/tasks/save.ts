@@ -11,7 +11,7 @@ const sectionValues = [
 export const taskFields = z.object({
   title: z.string().trim().min(1).max(300),
   description: z.string().max(20000).optional(),
-  section: z.enum(sectionValues),
+  section: z.enum([...sectionValues, ""]),
   status: z.enum(["not_started", "in_progress", "done"]),
   priority: z.enum(["low", "medium", "high"]),
   taskType: z.enum(["default", "approval", "milestone"]),
@@ -49,7 +49,7 @@ export function taskValues(base: z.infer<typeof taskFields>, projectId: string |
   return {
     title: base.title,
     description: base.description || null,
-    section: base.section,
+    section: base.section || null,
     status: base.status,
     priority: base.priority,
     taskType: base.taskType,
