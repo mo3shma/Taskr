@@ -70,6 +70,16 @@ export const invites = pgTable("invites", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+// ---------- Admin-issued one-time password reset links (stored hashed) ----------
+export const passwordResets = pgTable("password_resets", {
+  tokenHash: text("token_hash").primaryKey(),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+  expiresAt: timestamp("expires_at").notNull(),
+  usedAt: timestamp("used_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 // ---------- Boards (one per year) ----------
 export const boards = pgTable("boards", {
   id: uuid("id").primaryKey().defaultRandom(),

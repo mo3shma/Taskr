@@ -3,7 +3,9 @@ import { desc, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { invites, user } from "@/db/schema";
 import { requireAdmin } from "@/lib/session";
-import { createInvite, mergePlaceholderInto, removeNotionImport, renamePlaceholder, runNotionImport, syncNotionStep } from "./actions";
+import { getAllowedDomains } from "@/lib/domains";
+import { ResetLinkButton } from "@/components/reset-link-button";
+import { createInvite, saveAllowedDomains, mergePlaceholderInto, removeNotionImport, renamePlaceholder, runNotionImport, syncNotionStep } from "./actions";
 import { ImportPanel } from "@/components/import-panel";
 
 export const maxDuration = 60;
@@ -20,6 +22,7 @@ export default async function AdminPage() {
   const real = users.filter((u) => !u.id.startsWith("ph_"));
   const imported = users.filter((u) => u.id.startsWith("ph_"));
   const field = "min-h-10 border-2 border-ink bg-card px-3";
+  const domains = await getAllowedDomains();
 
   return (
     <div className="grid max-w-3xl gap-4">
@@ -39,6 +42,15 @@ export default async function AdminPage() {
           </select>
         </label>
         <button className="brut-btn">Invite</button>
+      </form>
+
+      <form action={saveAllowedDomains} className="brut-card grid gap-2 p-4">
+        <label className="grid gap-1 text-sm font-bold">
+          Allowed work-email domains
+          <input name="domains" defaultValue={domains.join(", ")} placeholder="arpuplus.com" className={field} />
+        </label>
+        <p className="text-xs text-muted">Only these domains can be invited or sign up (separate several with commas). Leave empty to allow any invited email.</p>
+        <button className="brut-btn w-fit">Save domains</button>
       </form>
 
       <Link href="/admin/data" className="brut-flat w-fit px-3 py-2 text-sm font-semibold">Data tools: backup, delete all tasks, simulate</Link>
@@ -76,9 +88,12 @@ export default async function AdminPage() {
         <h2 className="mb-3 text-lg font-bold">Members ({real.length})</h2>
         <ul className="grid gap-2">
           {real.map((u) => (
-            <li key={u.id} className="flex justify-between gap-3 border-b border-ink/30 pb-2 text-sm">
-              <span className="font-bold">{u.name}</span>
-              <span className="font-mono text-muted">{u.id.startsWith("ph_") ? "not signed up yet (imported)" : `${u.email} · ${u.role}`}</span>
+            <li key={u.id} className="grid gap-1 border-b border-ink/30 pb-2 text-sm">
+              <div className="flex justify-between gap-3">
+                <span className="font-bold">{u.name}</span>
+                <span className="font-mono text-muted">{`${u.email} · ${u.role}`}</span>
+              </div>
+              <ResetLinkButton userId={u.id} />
             </li>
           ))}
         </ul>

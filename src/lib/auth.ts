@@ -5,24 +5,10 @@ import { APIError } from "better-auth/api";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
-
-const socialProviders = {
-  ...(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
-    ? { google: { clientId: process.env.GOOGLE_CLIENT_ID, clientSecret: process.env.GOOGLE_CLIENT_SECRET } }
-    : {}),
-  ...(process.env.MICROSOFT_CLIENT_ID && process.env.MICROSOFT_CLIENT_SECRET
-    ? {
-        microsoft: {
-          clientId: process.env.MICROSOFT_CLIENT_ID,
-          clientSecret: process.env.MICROSOFT_CLIENT_SECRET,
-          tenantId: process.env.MICROSOFT_TENANT_ID || "common",
-        },
-      }
-    : {}),
-};
+import { getAllowedDomains } from "@/lib/domains";
 
 /** Move tasks of an imported placeholder member (same email) to the freshly created real account. */
-async function claimPlaceholder(newId: string, email: string) {
+export async function claimPlaceholder(newId: string, email: string) {
   const claims = await db.select().from(schema.placeholderClaims).where(sql`lower(${schema.placeholderClaims.realEmail}) = ${email.toLowerCase()}`);
   for (const c of claims) {
     await db.execute(sql`delete from task_assignees ph using task_assignees r where ph.user_id = ${c.userId} and r.user_id = ${newId} and r.task_id = ph.task_id`);
@@ -55,8 +41,6 @@ export const auth = betterAuth({
       "/forget-password": { window: 300, max: 10 },
     },
   },
-  socialProviders,
-  account: { accountLinking: { enabled: true, trustedProviders: ["google", "microsoft"] } },
   user: {
     additionalFields: {
       role: { type: "string", required: false, defaultValue: "member", input: false },
@@ -69,6 +53,10 @@ export const auth = betterAuth({
         before: async (u) => {
           const [{ count }] = await db.select({ count: sql<number>`count(*)::int` }).from(schema.user).where(sql`${schema.user.id} not like 'ph\\_%'`);
           if (count === 0) return { data: { ...u, role: "admin" } };
+          const domains = await getAllowedDomains();
+          if (domains.length && !domains.includes(u.email.toLowerCase().split("@")[1] ?? "")) {
+            throw new APIError("FORBIDDEN", { message: `Please use your work email (${domains.map((d) => "@" + d).join(", ")}).` });
+          }
           const [invite] = await db.select().from(schema.invites).where(openInvite(u.email)).limit(1);
           if (!invite) throw new APIError("FORBIDDEN", { message: "This email has not been invited." });
           return { data: { ...u, role: invite.role } };
@@ -86,4 +74,3 @@ export const auth = betterAuth({
   plugins: [nextCookies()],
 });
 
-export const enabledProviders = Object.keys(socialProviders) as ("google" | "microsoft")[];

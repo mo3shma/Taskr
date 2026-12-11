@@ -5,11 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 
-type Provider = "google" | "microsoft";
-
 export function AuthForm({
-  mode, email: presetEmail = "", providers = [],
-}: { mode: "login" | "register"; email?: string; providers?: Provider[] }) {
+  mode, email: presetEmail = "",
+}: { mode: "login" | "register"; email?: string }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const router = useRouter();
@@ -30,8 +28,7 @@ export function AuthForm({
     else router.push("/board");
   }
 
-  const social = (provider: Provider) =>
-    authClient.signIn.social({ provider, callbackURL: "/board" });
+  const [forgot, setForgot] = useState(false);
 
   const field = "min-h-10 w-full border-2 border-ink bg-card px-3 text-sm";
 
@@ -39,28 +36,10 @@ export function AuthForm({
     <div className="brut-card w-full max-w-md p-4">
       <h1 className="text-2xl font-bold">{register ? "Create account" : "Sign in"}</h1>
       <p className="mt-1 font-mono text-sm text-muted">
-        {register ? "Use the email address you were invited with." : "Welcome back to Taskr."}
+        {register ? "Use your work email, the one you were invited with." : "Welcome back to Taskr."}
       </p>
 
-      {providers.length > 0 && (
-        <>
-          <div className="mt-6 grid gap-3">
-            {providers.includes("google") && (
-              <button type="button" className="brut-btn !bg-card !text-ink" onClick={() => social("google")}>
-                Continue with Google
-              </button>
-            )}
-            {providers.includes("microsoft") && (
-              <button type="button" className="brut-btn !bg-card !text-ink" onClick={() => social("microsoft")}>
-                Continue with Microsoft
-              </button>
-            )}
-          </div>
-          <div className="my-5 text-center font-mono text-xs text-muted">or use email</div>
-        </>
-      )}
-
-      <form onSubmit={onSubmit} className={`grid gap-3 ${providers.length ? "" : "mt-6"}`}>
+      <form onSubmit={onSubmit} className="mt-6 grid gap-3">
         {register && (
           <label className="grid gap-1 text-sm font-bold">
             Name
@@ -79,6 +58,12 @@ export function AuthForm({
           />
         </label>
         {error && <p role="alert" className="border-2 border-ink bg-pink p-2 text-sm font-bold text-[#111]">{error}</p>}
+        {!register && (
+          <p className="text-sm">
+            <button type="button" onClick={() => setForgot((f) => !f)} className="underline">Forgot password?</button>
+            {forgot && <span className="mt-1 block rounded-md bg-accent/40 p-2">Ask your admin for a reset link. They will send it to you on Teams or WhatsApp.</span>}
+          </p>
+        )}
         <button className="brut-btn" disabled={busy}>{busy ? "Please wait…" : register ? "Create account" : "Sign in"}</button>
       </form>
 
