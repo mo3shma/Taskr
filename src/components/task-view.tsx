@@ -6,9 +6,11 @@ import { db } from "@/db";
 import {
   activity, attachments, comments, projects, taskAssignees, taskDependencies, taskOptionLinks, taskOptions, tasks, user,
 } from "@/db/schema";
+import { CommentBody } from "@/components/comment-body";
+import { CommentComposer } from "@/components/comment-composer";
 import { TaskForm } from "@/components/task-form";
 import { requireUser } from "@/lib/session";
-import { addBlocker, addComment, addLink, deleteLink, addSubtask, deleteComment, deleteTask, removeBlocker, toggleSubtask, updateTask } from "@/app/(app)/tasks/actions";
+import { addBlocker, addLink, deleteLink, addSubtask, deleteComment, deleteTask, removeBlocker, toggleSubtask, updateTask } from "@/app/(app)/tasks/actions";
 
 function LinkIcon({ url }: { url: string }) {
   const u = url.toLowerCase();
@@ -206,19 +208,12 @@ export async function TaskView({ id, inModal = false }: { id: string; inModal?: 
                     <form action={deleteComment} className="ml-auto"><input type="hidden" name="id" value={c.id} /><button className="hover:underline">Delete</button></form>
                   )}
                 </div>
-                <p className="whitespace-pre-wrap">{c.body}</p>
+                <CommentBody body={c.body} />
               </div>
             </li>
           ))}
         </ul>
-        {!readOnly && (
-          <form action={addComment} className="mt-3 flex items-start gap-2">
-            <input type="hidden" name="taskId" value={id} />
-            <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-[10px] font-semibold">{initials(me.name)}</span>
-            <textarea name="body" required rows={1} maxLength={5000} placeholder="Add a comment…" className="min-h-8 flex-1 rounded-md border border-ink bg-card px-2 py-1 text-sm" />
-            <button className="brut-btn">Comment</button>
-          </form>
-        )}
+        {!readOnly && <CommentComposer taskId={id} initials={initials(me.name)} />}
       </section>
 
       <details>

@@ -131,3 +131,14 @@ main .max-w-2xl, main .max-w-3xl, main .max-w-4xl, main .max-w-5xl, main .max-w-
 .brut-card[data-overdue] { background-color: color-mix(in srgb, #e5484d 10%, var(--card, transparent)); }
 .brut-card[data-overdue]:hover { background-color: color-mix(in srgb, #e5484d 15%, var(--card, transparent)); }
 .dark .brut-card[data-overdue] { background-color: color-mix(in srgb, #e5484d 16%, var(--card, transparent)); }
+
+/* Comments (Markdown) */
+.comment-md > :first-child { margin-top: 0; }
+.comment-md > :last-child { margin-bottom: 0; }
+.comment-md p { margin: 0.25rem 0; white-space: pre-wrap; }
+.comment-md ul { list-style: disc; margin: 0.25rem 0; padding-left: 1.25rem; }
+.comment-md ol { list-style: decimal; margin: 0.25rem 0; padding-left: 1.25rem; }
+.comment-md table { border-collapse: collapse; font-size: 0.85em; }
+.comment-md th, .comment-md td { border: 1px solid color-mix(in srgb, currentColor 22%, transparent); padding: 0.2rem 0.5rem; text-align: left; vertical-align: top; }
+.comment-md th { background: color-mix(in srgb, currentColor 7%, transparent); font-weight: 600; }
+.comment-md code { background: color-mix(in srgb, currentColor 9%, transparent); border-radius: 3px; padding: 0 0.25rem; font-size: 0.9em; }
