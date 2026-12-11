@@ -33,9 +33,9 @@ export async function snapshotMany(ids: string[]): Promise<Snap[]> {
     return {
       id: r.id, title: r.title, description: r.description, section: r.section, status: r.status, priority: r.priority, taskType: r.taskType,
       dueStart: r.dueStart, dueEnd: r.dueEnd, project: r.projectId, parentId: r.parentId, createdBy: r.createdBy,
-      assignee: people.filter((p) => p.taskId === r.id && p.role === "assignee").map((p) => p.userId),
-      collaborator: people.filter((p) => p.taskId === r.id && p.role === "collaborator").map((p) => p.userId),
-      label: o("label"), region: o("region"), weight: o("weight"), tag: o("tag"),
+      assignee: people.filter((p) => p.taskId === r.id && p.role === "assignee").map((p) => p.userId).sort(),
+      collaborator: people.filter((p) => p.taskId === r.id && p.role === "collaborator").map((p) => p.userId).sort(),
+      label: o("label").sort(), region: o("region").sort(), weight: o("weight").sort(), tag: o("tag").sort(),
       subtaskCount: sub?.n ?? 0, subtaskDone: sub?.done ?? 0,
       overdue: days !== null && days < 0 && r.status !== "done", daysToDue: days, isSubtask: !!r.parentId,
     };

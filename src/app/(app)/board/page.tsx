@@ -1,6 +1,6 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { projects, taskAssignees, taskOptionLinks, taskOptions, tasks, user } from "@/db/schema";
+import { appSettings, projects, taskAssignees, taskOptionLinks, taskOptions, tasks, user } from "@/db/schema";
 import { requireUser } from "@/lib/session";
 import type { BoardTask } from "@/lib/tasks";
 import { Board } from "@/components/board";
@@ -36,10 +36,13 @@ export default async function BoardPage() {
     return { ...r, section: r.section ?? ("none" as const), overdue, overdueDays };
   });
 
-  const [people, labelOptions] = await Promise.all([
+  const [people, labelOptions, [orderRow]] = await Promise.all([
     db.select({ id: user.id, name: user.name }).from(user).orderBy(asc(user.name)),
     db.select({ name: taskOptions.name }).from(taskOptions).where(eq(taskOptions.kind, "label")).orderBy(asc(taskOptions.name)),
+    db.select().from(appSettings).where(eq(appSettings.key, "board_order")),
   ]);
+  let columnOrder: string[] = [];
+  try { columnOrder = orderRow ? (JSON.parse(orderRow.value) as string[]) : []; } catch { /* default order */ }
 
   return (
     <Board
@@ -48,6 +51,7 @@ export default async function BoardPage() {
       meId={me.id}
       people={people}
       labels={labelOptions.map((l) => l.name)}
+      columnOrder={columnOrder}
     />
   );
 }

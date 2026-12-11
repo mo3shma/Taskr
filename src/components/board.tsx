@@ -4,20 +4,20 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import {
-  DndContext, DragOverlay, PointerSensor, TouchSensor, closestCorners, useDroppable, useSensor, useSensors,
-  type DragEndEvent, type DragStartEvent,
+  DndContext, DragOverlay, PointerSensor, TouchSensor, closestCenter, closestCorners, useDroppable, useSensor, useSensors,
+  type CollisionDetection, type DragEndEvent, type DragStartEvent,
 } from "@dnd-kit/core";
-import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { SortableContext, arrayMove, horizontalListSortingStrategy, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Maximize2, Plus } from "lucide-react";
+import { GripVertical, Maximize2, Plus } from "lucide-react";
 import { BOARD_COLUMNS, type BoardSection, type BoardTask } from "@/lib/tasks";
-import { createTask, moveTask } from "@/app/(app)/board/actions";
+import { createTask, moveTask, saveColumnOrder } from "@/app/(app)/board/actions";
 
 function Card({ task }: { task: BoardTask }) {
   const router = useRouter();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: task.id,
-    data: { section: task.section },
+    data: { type: "card", section: task.section },
   });
   const color = BOARD_COLUMNS.find((s) => s.value === task.section)?.color ?? "var(--ink)";
   return (
@@ -68,11 +68,24 @@ function Column({
   onAdd: (s: BoardSection, title: string) => void; className?: string;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: `col:${section.value}`, data: { section: section.value } });
+  const { setNodeRef: setSortRef, transform, transition, isDragging, attributes, listeners } = useSortable({ id: `sec:${section.value}`, data: { type: "column" }, disabled: !canEdit });
   const [adding, setAdding] = useState(false);
   return (
-    <section className={`flex shrink-0 flex-col gap-2 ${className ?? ""}`} aria-label={section.label}>
-      <header className="flex items-center justify-between rounded-md px-3 py-1.5" style={{ background: section.color }}>
-        <h2 className="font-bold text-[#111]">{section.label}</h2>
+    <section
+      ref={setSortRef}
+      style={{ transform: CSS.Translate.toString(transform), transition, opacity: isDragging ? 0.6 : 1, zIndex: isDragging ? 20 : undefined }}
+      className={`flex shrink-0 flex-col gap-2 ${className ?? ""}`} aria-label={section.label}
+    >
+      <header className="group flex items-center justify-between rounded-md px-2 py-1.5" style={{ background: section.color }}>
+        <div className="flex min-w-0 items-center gap-1">
+          {canEdit && (
+            <button type="button" aria-label={`Drag to move the ${section.label} section`} title="Drag to reorder sections" {...attributes} {...listeners}
+              className="hidden size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded text-[#111]/60 hover:bg-black/10 active:cursor-grabbing md:flex">
+              <GripVertical size={16} />
+            </button>
+          )}
+          <h2 className="truncate font-bold text-[#111]">{section.label}</h2>
+        </div>
         <span className="flex items-center gap-2 text-sm text-[#111]">
           {tasks.some((t) => t.overdue) && <span className="rounded bg-[#f4c7c3] px-1.5 text-xs font-medium text-[#5d1715]">{tasks.filter((t) => t.overdue).length} overdue</span>}
           <b>{tasks.length}</b>
@@ -126,8 +139,8 @@ function Column({
 }
 
 export function Board({
-  initial, canEdit, meId, people, labels,
-}: { initial: BoardTask[]; canEdit: boolean; meId: string; people: { id: string; name: string }[]; labels: string[] }) {
+  initial, canEdit, meId, people, labels, columnOrder,
+}: { initial: BoardTask[]; canEdit: boolean; meId: string; people: { id: string; name: string }[]; labels: string[]; columnOrder: string[] }) {
   const [tasks, setTasks] = useState(initial);
   const [prev, setPrev] = useState(initial);
   const [active, setActive] = useState<BoardTask | null>(null);
@@ -138,6 +151,16 @@ export function Board({
   const [dept, setDept] = useState("");
   const [q, setQ] = useState("");
   const [, start] = useTransition();
+  const [order, setOrder] = useState<string[]>(() => {
+    const known = BOARD_COLUMNS.map((c) => c.value as string);
+    const saved = columnOrder.filter((v) => known.includes(v));
+    return [...saved, ...known.filter((v) => !saved.includes(v))];
+  });
+  const cols = order.map((v) => BOARD_COLUMNS.find((c) => c.value === v)!).filter(Boolean);
+  const collision: CollisionDetection = (args) =>
+    args.active.data.current?.type === "column"
+      ? closestCenter({ ...args, droppableContainers: args.droppableContainers.filter((c) => String(c.id).startsWith("sec:")) })
+      : closestCorners({ ...args, droppableContainers: args.droppableContainers.filter((c) => !String(c.id).startsWith("sec:")) });
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
@@ -160,12 +183,22 @@ export function Board({
   const shown = (s: BoardSection) => bySection(s).filter(visible);
 
   function onDragStart(e: DragStartEvent) {
+    if (e.active.data.current?.type === "column") return;
     setActive(tasks.find((t) => t.id === e.active.id) ?? null);
   }
 
   function onDragEnd(e: DragEndEvent) {
     setActive(null);
     if (!canEdit || !e.over) return;
+    if (e.active.data.current?.type === "column") {
+      const from = order.indexOf(String(e.active.id).slice(4));
+      const to = order.indexOf(String(e.over.id).slice(4));
+      if (from < 0 || to < 0 || from === to) return;
+      const next = arrayMove(order, from, to);
+      setOrder(next);
+      start(async () => { await saveColumnOrder(next); });
+      return;
+    }
     const id = String(e.active.id);
     const overId = String(e.over.id);
     const moving = tasks.find((t) => t.id === id);
@@ -244,21 +277,23 @@ export function Board({
           className="min-h-10 w-full border-2 border-ink bg-card px-3 text-sm font-semibold"
           style={{ borderLeftWidth: 8, borderLeftColor: BOARD_COLUMNS.find((c) => c.value === tab)?.color }}
         >
-          {BOARD_COLUMNS.map((s) => <option key={s.value} value={s.value}>{s.label} ({shown(s.value).length})</option>)}
+          {cols.map((s) => <option key={s.value} value={s.value}>{s.label} ({shown(s.value).length})</option>)}
         </select>
       </div>
 
-      <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={onDragStart} onDragEnd={onDragEnd}>
+      <DndContext sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragEnd={onDragEnd}>
+        <SortableContext items={order.map((v) => `sec:${v}`)} strategy={horizontalListSortingStrategy}>
         <div className="flex gap-4 md:overflow-x-auto md:pb-6">
-          {BOARD_COLUMNS.map((s) => (
+          {cols.map((s) => (
             <Column
               key={s.value} section={s} tasks={shown(s.value)} canEdit={canEdit} onAdd={onAdd}
               className={tab === s.value ? "w-full md:min-w-[17rem] md:flex-1" : "hidden md:flex md:min-w-[17rem] md:flex-1"}
             />
           ))}
         </div>
+        </SortableContext>
         <DragOverlay>
-          {active && <div className="brut-card p-3 font-bold">{active.title}</div>}
+          {active && <div className="brut-card rotate-1 p-3 font-medium shadow-xl">{active.title}</div>}
         </DragOverlay>
       </DndContext>
     </div>

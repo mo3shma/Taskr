@@ -42,7 +42,7 @@ function Row({ icon: Icon, label, children }: { icon: React.ComponentType<{ size
 export function TaskForm({
   action, values = {}, people, options, projects, readOnly = false, children, submitLabel = "Save",
 }: {
-  action: (fd: FormData) => void | Promise<void>;
+  action: (fd: FormData) => void | Promise<void | { changed?: boolean }>;
   values?: TaskFormValues;
   people: Person[];
   options: Option[];

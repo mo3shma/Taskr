@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { tasks, activity } from "@/db/schema";
+import { tasks, activity, appSettings } from "@/db/schema";
 import { emitChange } from "@/lib/automations/engine";
 import { snapshotTask } from "@/lib/automations/snapshot";
 import { requireEditor } from "@/lib/permissions";
@@ -57,5 +57,13 @@ export async function moveTask(input: { id: string; section: z.infer<typeof sect
     const snapAfter = await snapshotTask(d.id);
     if (snapAfter) await emitChange(snapBefore, snapAfter, { actorId: user.id });
   }
+  revalidatePath("/board");
+}
+
+/** Shared column order for the whole team. */
+export async function saveColumnOrder(order: string[]) {
+  await requireEditor();
+  const valid = z.array(z.string().max(40)).max(20).parse(order).filter((v) => v === "none" || section.safeParse(v).success);
+  await db.insert(appSettings).values({ key: "board_order", value: JSON.stringify(valid) }).onConflictDoUpdate({ target: appSettings.key, set: { value: JSON.stringify(valid) } });
   revalidatePath("/board");
 }

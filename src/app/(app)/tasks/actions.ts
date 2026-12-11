@@ -27,7 +27,7 @@ export async function createTaskFull(formData: FormData) {
   redirect(`/tasks/${t.id}`);
 }
 
-export async function updateTask(formData: FormData) {
+export async function updateTask(formData: FormData): Promise<{ changed: boolean }> {
   const user = await requireEditor();
   const id = z.uuid().parse(formData.get("id"));
   const { base, ...rel } = parseTaskForm(formData);
@@ -37,9 +37,16 @@ export async function updateTask(formData: FormData) {
   await saveRelations(id, rel);
   await db.insert(activity).values({ taskId: id, userId: user.id, action: "updated" });
   const after = await snapshotTask(id);
-  if (before && after) await emitChange(before, after, { actorId: user.id });
+  let changed = false;
+  if (before && after) {
+    await emitChange(before, after, { actorId: user.id });
+    // Did an automation rewrite the task after we saved it? Then the open form must reload its values.
+    const final = await snapshotTask(id);
+    changed = !!final && JSON.stringify({ ...final }) !== JSON.stringify({ ...after });
+  }
   revalidatePath("/board");
   revalidatePath(`/tasks/${id}`);
+  return { changed };
 }
 
 export async function deleteTask(formData: FormData) {

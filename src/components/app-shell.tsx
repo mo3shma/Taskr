@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
 import { SignOut } from "./sign-out";
+import { Motion } from "./motion";
 import {
   KanbanSquare, List, FolderKanban, Menu, UserRound, CalendarDays, BarChart3, Sparkles, Route, Users, PanelLeftClose, PanelLeftOpen, Sun, Moon, Bell, Zap,
 } from "lucide-react";
@@ -112,7 +113,7 @@ export function AppShell({ children, isAdmin = false, unread = 0 }: { children: 
         <SignOut collapsed={collapsed} />
       </aside>
 
-      <main className="min-w-0 flex-1 p-4 pb-24 md:px-8 md:py-6 md:pb-10"><div className="mx-auto w-full max-w-[1920px]">{children}</div></main>
+      <main className="min-w-0 flex-1 p-4 pb-24 md:px-8 md:py-6 md:pb-10"><div className="mx-auto w-full max-w-[1920px]"><Motion>{children}</Motion></div></main>
 
       <nav
         className="fixed inset-x-0 bottom-0 z-10 grid h-16 grid-cols-5 border-t border-ink bg-[var(--side)] pb-[env(safe-area-inset-bottom)] md:hidden"
