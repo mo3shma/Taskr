@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { FilterBar } from "@/components/filter-bar";
+import { currentBoardId } from "@/lib/boards";
 import { filterOptions, parseFilters, type RawParams } from "@/lib/filters";
 import { isOverdue, tasksInRange } from "@/lib/task-queries";
 import { BOARD_COLUMNS } from "@/lib/tasks";
@@ -11,7 +12,8 @@ const iso = (d: Date) => d.toISOString().slice(0, 10);
 export default async function CalendarPage({ searchParams }: { searchParams: Promise<RawParams> }) {
   await requireUser();
   const sp = await searchParams;
-  const f = parseFilters(sp);
+  const boardId = await currentBoardId();
+  const f = { ...parseFilters(sp), boardId };
   const by = one(sp.by) === "created" ? "created" : "due";
   const m = /^\d{4}-\d{2}$/.test(one(sp.m) ?? "") ? one(sp.m)! : iso(new Date()).slice(0, 7);
   const [y, mo] = m.split("-").map(Number);
@@ -23,7 +25,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const cells = Math.ceil((startPad + days) / 7) * 7;
 
   const [opts, rows] = await Promise.all([
-    filterOptions(),
+    filterOptions(boardId),
     tasksInRange(by, iso(first), iso(next), { ...f, status: sp.status ? f.status : "all" }),
   ]);
   const byDay = new Map<string, typeof rows>();

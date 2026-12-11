@@ -1,4 +1,5 @@
 import "server-only";
+import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { automations } from "@/db/schema";
 import type { Action, Conditions, Trigger } from "./types";
@@ -23,14 +24,14 @@ export const TEMPLATES: Tpl[] = [
 ];
 
 /** Idempotent: inserts missing templates by key; never touches ones that already exist (so edits and toggles stick). */
-export async function installTemplates(createdBy?: string) {
-  const have = new Set((await db.select({ k: automations.templateKey }).from(automations)).map((r) => r.k));
+export async function installTemplates(createdBy?: string, boardId?: string) {
+  const have = new Set((await db.select({ k: automations.templateKey }).from(automations).where(boardId ? eq(automations.boardId, boardId) : undefined)).map((r) => r.k));
   let added = 0;
   for (const t of TEMPLATES) {
     if (have.has(t.key)) continue;
     await db.insert(automations).values({
       name: t.name, description: t.description, enabled: t.enabled, trigger: t.trigger, conditions: t.conditions ?? none,
-      actions: t.actions, templateKey: t.key, createdBy: createdBy ?? null,
+      actions: t.actions, templateKey: t.key, createdBy: createdBy ?? null, ...(boardId ? { boardId } : {}),
     }).onConflictDoNothing();
     added++;
   }

@@ -30,9 +30,9 @@ async function main() {
   await simRoadmap();
   console.log("sim total", Math.round((performance.now() - t0) / 1000) + "s", JSON.stringify(tot));
   const time = async <R,>(k: string, f: () => Promise<R>) => { const s = performance.now(); await f(); console.log(k, Math.round(performance.now() - s) + "ms"); };
-  await time("loadInsights", () => loadInsights());
-  await time("loadRoadmap", () => loadRoadmap(new Date().getUTCFullYear(), null));
-  await time("workspaceSnapshot", () => workspaceSnapshot());
+  await time("loadInsights", async () => loadInsights((await (await import("../src/lib/boards")).listBoards())[0].id));
+  await time("loadRoadmap", async () => loadRoadmap(new Date().getUTCFullYear(), null, (await (await import("../src/lib/boards")).listBoards())[0].id));
+  await time("workspaceSnapshot", async () => workspaceSnapshot((await (await import("../src/lib/boards")).listBoards())[0].id));
   process.exit(0);
 }
 main().catch((e) => { console.error(e); process.exit(1); });

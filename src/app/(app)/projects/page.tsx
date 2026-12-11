@@ -1,3 +1,4 @@
+import { currentBoardId } from "@/lib/boards";
 import Link from "next/link";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
@@ -8,11 +9,13 @@ type P = { id: string; name: string; description: string | null; total: number; 
 
 export default async function ProjectsPage() {
   const me = await requireUser();
+  const boardId = await currentBoardId();
   const res = await db.execute(sql`
     select p.id, p.name, p.description, count(t.id)::int total,
            count(t.id) filter (where t.status = 'done')::int done,
            count(t.id) filter (where t.status <> 'done' and t.due_end < current_date)::int overdue
     from projects p left join tasks t on t.project_id = p.id
+    where p.board_id = ${boardId}
     group by p.id order by p.name`);
   const list = ((res as unknown as { rows?: P[] }).rows ?? (res as unknown as P[])) as P[];
   const canEdit = (me as { role?: string }).role !== "viewer";

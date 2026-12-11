@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { currentBoardId } from "@/lib/boards";
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -35,7 +36,7 @@ export async function saveAutomation(fd: FormData) {
   const id = fd.get("id") ? z.uuid().parse(fd.get("id")) : null;
   const v = parse(fd);
   if (id) await db.update(automations).set({ ...v, enabled: false, verifiedAt: null, verifyNote: null, updatedAt: new Date() }).where(eq(automations.id, id));
-  else await db.insert(automations).values({ ...v, enabled: false, createdBy: admin.id });
+  else await db.insert(automations).values({ ...v, boardId: await currentBoardId(), enabled: false, createdBy: admin.id });
   revalidatePath("/automations");
   redirect("/automations");
 }
@@ -80,7 +81,7 @@ export async function deleteAutomation(fd: FormData) {
 
 export async function installStarters() {
   const admin = await requireAdmin();
-  await installTemplates(admin.id);
+  await installTemplates(admin.id, await currentBoardId());
   revalidatePath("/automations");
 }
 

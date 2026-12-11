@@ -1,4 +1,4 @@
-import { asc } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { projects, taskOptions, user } from "@/db/schema";
 import type { TaskFilters } from "./task-queries";
@@ -20,11 +20,11 @@ export function parseFilters(sp: RawParams): TaskFilters {
   };
 }
 
-export async function filterOptions() {
+export async function filterOptions(boardId?: string) {
   const [people, opts, projectList] = await Promise.all([
     db.select({ id: user.id, name: user.name }).from(user).orderBy(asc(user.name)),
     db.select({ kind: taskOptions.kind, name: taskOptions.name }).from(taskOptions).orderBy(asc(taskOptions.name)),
-    db.select({ id: projects.id, name: projects.name }).from(projects).orderBy(asc(projects.name)),
+    db.select({ id: projects.id, name: projects.name }).from(projects).where(boardId ? eq(projects.boardId, boardId) : undefined).orderBy(asc(projects.name)),
   ]);
   return {
     people,

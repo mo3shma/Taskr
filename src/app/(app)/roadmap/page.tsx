@@ -1,3 +1,4 @@
+import { currentBoard } from "@/lib/boards";
 import Link from "next/link";
 import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
@@ -26,17 +27,19 @@ export default async function RoadmapPage({ searchParams }: { searchParams: Prom
   const me = await requireUser();
   const canEdit = (me as { role?: string }).role !== "viewer";
   const sp = await searchParams;
-  const year = Number(sp.year) || new Date().getFullYear();
+  const board = await currentBoard();
+  const boardId = board.id;
+  const year = Number(sp.year) || board.year;
   const projectId = sp.project || null;
   const ai = aiEnabled();
 
   const [projectList, items, notes, sugs, candidateTasks] = await Promise.all([
-    db.select({ id: projects.id, name: projects.name }).from(projects).orderBy(asc(projects.name)),
-    loadRoadmap(year, projectId),
-    recentNotes(year, projectId),
-    db.select().from(roadmapSuggestions).where(and(eq(roadmapSuggestions.status, "pending"), eq(roadmapSuggestions.year, year), projectId ? eq(roadmapSuggestions.projectId, projectId) : sql`true`)).orderBy(asc(roadmapSuggestions.createdAt)),
+    db.select({ id: projects.id, name: projects.name }).from(projects).where(eq(projects.boardId, boardId)).orderBy(asc(projects.name)),
+    loadRoadmap(year, projectId, boardId),
+    recentNotes(year, projectId, boardId),
+    db.select().from(roadmapSuggestions).where(and(eq(roadmapSuggestions.boardId, boardId), eq(roadmapSuggestions.status, "pending"), eq(roadmapSuggestions.year, year), projectId ? eq(roadmapSuggestions.projectId, projectId) : sql`true`)).orderBy(asc(roadmapSuggestions.createdAt)),
     db.select({ id: tasks.id, title: tasks.title }).from(tasks)
-      .where(and(sql`${tasks.parentId} is null`, ne(tasks.status, "done"), projectId ? eq(tasks.projectId, projectId) : sql`true`))
+      .where(and(eq(tasks.boardId, boardId), sql`${tasks.parentId} is null`, ne(tasks.status, "done"), projectId ? eq(tasks.projectId, projectId) : sql`true`))
       .orderBy(sql`${tasks.dueEnd} asc nulls last`).limit(40),
   ]);
   const linkedIds = [...new Set(items.flatMap((i) => i.taskIds))];

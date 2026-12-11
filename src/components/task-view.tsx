@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { asc, desc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
 import { Maximize2, FileSpreadsheet, FileText, Image as ImageIcon, Link2, ListChecks, MessageSquare, Paperclip, Presentation, ShieldAlert, X, History, Plus } from "lucide-react";
 import { db } from "@/db";
 import {
@@ -39,7 +39,7 @@ export async function TaskView({ id, inModal = false }: { id: string; inModal?: 
   const [people, options, projectList, links, assigned, subtasks, blockers, candidates, log, thread, links2] = await Promise.all([
     db.select({ id: user.id, name: user.name }).from(user).orderBy(asc(user.name)),
     db.select().from(taskOptions).orderBy(asc(taskOptions.name)),
-    db.select({ id: projects.id, name: projects.name }).from(projects).orderBy(asc(projects.name)),
+    db.select({ id: projects.id, name: projects.name }).from(projects).where(eq(projects.boardId, task.boardId!)).orderBy(asc(projects.name)),
     db.select({ id: taskOptionLinks.optionId }).from(taskOptionLinks).where(eq(taskOptionLinks.taskId, id)),
     db.select().from(taskAssignees).where(eq(taskAssignees.taskId, id)),
     db.select({
@@ -51,7 +51,7 @@ export async function TaskView({ id, inModal = false }: { id: string; inModal?: 
       .from(taskDependencies)
       .innerJoin(tasks, eq(tasks.id, taskDependencies.blockedById))
       .where(eq(taskDependencies.taskId, id)),
-    db.select({ id: tasks.id, title: tasks.title }).from(tasks).where(ne(tasks.id, id)).orderBy(desc(tasks.createdAt)).limit(300),
+    db.select({ id: tasks.id, title: tasks.title }).from(tasks).where(and(ne(tasks.id, id), eq(tasks.boardId, task.boardId!))).orderBy(desc(tasks.createdAt)).limit(300),
     db
       .select({ action: activity.action, at: activity.createdAt, who: user.name })
       .from(activity)

@@ -1,4 +1,5 @@
-import { asc, eq, sql } from "drizzle-orm";
+import { currentBoard } from "@/lib/boards";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { appSettings, projects, taskAssignees, taskOptionLinks, taskOptions, tasks, user } from "@/db/schema";
 import { requireUser } from "@/lib/session";
@@ -7,6 +8,8 @@ import { Board } from "@/components/board";
 
 export default async function BoardPage() {
   const me = await requireUser();
+  const board = await currentBoard();
+  const boardId = board.id;
   const rows = await db
     .select({
       id: tasks.id,
@@ -25,7 +28,7 @@ export default async function BoardPage() {
     })
     .from(tasks)
     .leftJoin(projects, eq(projects.id, tasks.projectId))
-    .where(sql`${tasks.parentId} is null`)
+    .where(and(sql`${tasks.parentId} is null`, eq(tasks.boardId, boardId)))
     .orderBy(asc(tasks.position))
     .limit(5000);
 

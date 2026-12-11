@@ -1,4 +1,5 @@
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
+import { currentBoardId } from "@/lib/boards";
 import { z } from "zod";
 import { db } from "@/db";
 import { projects, taskAssignees, taskOptionLinks, taskOptions } from "@/db/schema";
@@ -37,9 +38,10 @@ export function parseTaskForm(fd: FormData) {
 
 export async function resolveProject(base: z.infer<typeof taskFields>, userId: string) {
   if (base.newProject) {
-    const [existing] = await db.select({ id: projects.id }).from(projects).where(eq(projects.name, base.newProject));
+    const boardId = await currentBoardId();
+    const [existing] = await db.select({ id: projects.id }).from(projects).where(and(eq(projects.name, base.newProject), eq(projects.boardId, boardId)));
     if (existing) return existing.id;
-    const [p] = await db.insert(projects).values({ name: base.newProject, createdBy: userId }).returning({ id: projects.id });
+    const [p] = await db.insert(projects).values({ name: base.newProject, boardId, createdBy: userId }).returning({ id: projects.id });
     return p.id;
   }
   return base.projectId && /^[0-9a-f-]{36}$/i.test(base.projectId) ? base.projectId : null;

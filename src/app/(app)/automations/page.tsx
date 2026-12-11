@@ -1,3 +1,4 @@
+import { currentBoardId } from "@/lib/boards";
 import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -9,9 +10,10 @@ import { deleteAutomation, installStarters, runScheduledNow, runSelfTest, setEma
 
 export default async function AutomationsPage() {
   await requireAdmin();
+  const boardId = await currentBoardId();
   const [list, recent, [mail]] = await Promise.all([
-    db.select().from(automations).orderBy(desc(automations.enabled), automations.name),
-    db.select({ id: tasks.id, title: tasks.title }).from(tasks).orderBy(desc(tasks.createdAt)).limit(25),
+    db.select().from(automations).where(eq(automations.boardId, boardId)).orderBy(desc(automations.enabled), automations.name),
+    db.select({ id: tasks.id, title: tasks.title }).from(tasks).where(eq(tasks.boardId, boardId)).orderBy(desc(tasks.createdAt)).limit(25),
     db.select().from(appSettings).where(eq(appSettings.key, "email_enabled")),
   ]);
   const keys = !!process.env.RESEND_API_KEY && !!process.env.EMAIL_FROM;

@@ -73,9 +73,22 @@ export const invites = pgTable("invites", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+// ---------- Boards (one per year) ----------
+export const boards = pgTable("boards", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  year: integer("year").notNull(),
+  slug: text("slug").notNull().unique(),
+  // read-only boards (old years) reject edits; an admin turns this on
+  readOnly: boolean("read_only").notNull().default(false),
+  createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 // ---------- Projects and tasks ----------
 export const projects = pgTable("projects", {
   id: uuid("id").primaryKey().defaultRandom(),
+  boardId: uuid("board_id").references(() => boards.id),
   name: text("name").notNull(),
   description: text("description"),
   status: text("status").notNull().default("active"),
@@ -94,6 +107,7 @@ export const taskOptions = pgTable("task_options", {
 
 export const tasks = pgTable("tasks", {
   id: uuid("id").primaryKey().defaultRandom(),
+  boardId: uuid("board_id").references(() => boards.id),
   title: text("title").notNull(),
   description: text("description"),
   section: sectionEnum("section"),
@@ -173,6 +187,7 @@ export const suggestionStatusEnum = pgEnum("suggestion_status", ["pending", "acc
 
 export const roadmapItems = pgTable("roadmap_items", {
   id: uuid("id").primaryKey().defaultRandom(),
+  boardId: uuid("board_id").references(() => boards.id),
   projectId: uuid("project_id").references(() => projects.id, { onDelete: "cascade" }),
   title: text("title").notNull(),
   notes: text("notes"),
@@ -193,6 +208,7 @@ export const roadmapItemTasks = pgTable("roadmap_item_tasks", {
 
 export const roadmapSuggestions = pgTable("roadmap_suggestions", {
   id: uuid("id").primaryKey().defaultRandom(),
+  boardId: uuid("board_id").references(() => boards.id),
   projectId: uuid("project_id").references(() => projects.id, { onDelete: "cascade" }),
   year: integer("year").notNull(),
   // { action: "create"|"update"|"delete", itemId?, title?, notes?, periodType?, period?, status?, taskIds? }
@@ -204,6 +220,7 @@ export const roadmapSuggestions = pgTable("roadmap_suggestions", {
 
 export const roadmapNotes = pgTable("roadmap_notes", {
   id: uuid("id").primaryKey().defaultRandom(),
+  boardId: uuid("board_id").references(() => boards.id),
   projectId: uuid("project_id").references(() => projects.id, { onDelete: "cascade" }),
   year: integer("year").notNull(),
   kind: text("kind").notNull(), // "ai_notes" | "analysis"
@@ -222,6 +239,7 @@ export const placeholderClaims = pgTable("placeholder_claims", {
 // ---------- Automations ----------
 export const automations = pgTable("automations", {
   id: uuid("id").primaryKey().defaultRandom(),
+  boardId: uuid("board_id").references(() => boards.id),
   name: text("name").notNull(),
   description: text("description"),
   enabled: boolean("enabled").notNull().default(false),
@@ -239,7 +257,7 @@ export const automations = pgTable("automations", {
   createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
-}, (t) => [uniqueIndex("automations_template_key").on(t.templateKey)]);
+}, (t) => [uniqueIndex("automations_board_template_key").on(t.boardId, t.templateKey)]);
 
 export const automationRuns = pgTable("automation_runs", {
   id: uuid("id").primaryKey().defaultRandom(),

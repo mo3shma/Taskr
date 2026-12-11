@@ -8,6 +8,7 @@ import {
 } from "@/db/schema";
 import { aiEnabled, aiJson, aiText } from "@/lib/ai";
 import { workspaceSnapshot } from "@/lib/ai-context";
+import { latestBoardId } from "@/lib/boards";
 import { SECTIONS } from "@/lib/tasks";
 import { snapshotMany, snapshotTask, today, type Snap } from "./snapshot";
 import type { Action, Conditions, FieldKey, Rule, Trigger } from "./types";
@@ -122,7 +123,8 @@ function triggerMatches(t: Trigger, e: Event): boolean {
 async function fire(e: Event) {
   if (e.depth > MAX_DEPTH || !e.taskId) return;
   const list = await db.select().from(automations).where(eq(automations.enabled, true));
-  const hits = list.filter((a) => !e.chain.includes(a.id) && triggerMatches(a.trigger as Trigger, e));
+  const [tb] = await db.select({ b: tasks.boardId }).from(tasks).where(eq(tasks.id, e.taskId));
+  const hits = list.filter((a) => !e.chain.includes(a.id) && (!a.boardId || a.boardId === tb?.b) && triggerMatches(a.trigger as Trigger, e));
   if (!hits.length) return;
   const snap = await snapshotTask(e.taskId);
   if (!snap) return;
@@ -327,7 +329,7 @@ async function execAction(act: Action, t: Snap | null, c: { auto: Auto; dry: boo
       const task = need();
       const title = tpl(act.title, task).slice(0, 300);
       if (!dry) {
-        const [row] = await db.insert(tasks).values({ title, parentId: task.id, section: task.section as never, projectId: task.project, position: Date.now() }).returning({ id: tasks.id });
+        const [row] = await db.insert(tasks).values({ title, parentId: task.id, section: task.section as never, projectId: task.project, position: Date.now(), ...(auto.boardId ? { boardId: auto.boardId } : {}) }).returning({ id: tasks.id });
         await db.insert(activity).values({ taskId: row.id, userId: null, action: `created by automation “${auto.name}”` });
       }
       return { line: would(`create sub-task “${title}”`) };
@@ -335,7 +337,7 @@ async function execAction(act: Action, t: Snap | null, c: { auto: Auto; dry: boo
     case "create_task": {
       const title = tpl(act.title, t).slice(0, 300);
       if (!dry) {
-        const [row] = await db.insert(tasks).values({ title, section: (act.section || null) as never, position: Date.now(), projectId: t?.project ?? null }).returning({ id: tasks.id });
+        const [row] = await db.insert(tasks).values({ title, section: (act.section || null) as never, position: Date.now(), projectId: t?.project ?? null, ...(auto.boardId ? { boardId: auto.boardId } : {}) }).returning({ id: tasks.id });
         const who = act.assignee === "same" ? t?.assignee ?? [] : act.assignee ? [act.assignee] : [];
         if (who.length) await db.insert(taskAssignees).values(who.map((userId) => ({ taskId: row.id, userId, role: "assignee" as const })));
         await db.insert(activity).values({ taskId: row.id, userId: null, action: `created by automation “${auto.name}”` });
@@ -381,7 +383,7 @@ async function execAction(act: Action, t: Snap | null, c: { auto: Auto; dry: boo
     case "ai_digest": {
       if (!aiEnabled()) return { line: "AI is not configured; skipped" };
       if (dry) return { line: "Would send an AI weekly digest to admins" };
-      const text = await aiText("Write a short weekly digest for the team lead: what moved, who is loaded, what is late, 3 focus points. Use only the data.", JSON.stringify(await workspaceSnapshot()));
+      const text = await aiText("Write a short weekly digest for the team lead: what moved, who is loaded, what is late, 3 focus points. Use only the data.", JSON.stringify(await workspaceSnapshot(await latestBoardId())));
       const ids = await recipients("admins", null);
       if (ids.length) await db.insert(notifications).values(ids.map((userId) => ({ userId, message: `Weekly digest:\n${text.slice(0, 1800)}` })));
       return { line: `Sent digest to ${ids.length} admin(s)` };
@@ -402,7 +404,7 @@ export async function runScheduled(opts: { now?: Date } = {}) {
       const where = t.type === "overdue"
         ? sql`${tasks.dueEnd} < ${today()}`
         : sql`${tasks.dueEnd} between ${today()} and ${new Date(Date.parse(today()) + t.days * 86400000).toISOString().slice(0, 10)}`;
-      const rows = await db.select({ id: tasks.id }).from(tasks).where(and(where, sql`${tasks.status} <> 'done'`,
+      const rows = await db.select({ id: tasks.id }).from(tasks).where(and(where, a.boardId ? eq(tasks.boardId, a.boardId) : undefined, sql`${tasks.status} <> 'done'`,
         sql`not exists (select 1 from automation_runs r where r.automation_id = ${a.id} and r.task_id = ${tasks.id} and r.status = 'ok')`)).limit(300);
       for (const s of await snapshotMany(rows.map((r) => r.id))) tally((await runOne(a, s, { dry: false, event: { type: t.type, taskId: s.id, chain: [a.id], depth: 1 } })).status);
     } else if (t.type === "schedule") {
@@ -410,7 +412,7 @@ export async function runScheduled(opts: { now?: Date } = {}) {
       if (!due) continue;
       if (t.mode === "once") tally((await runOne(a, null, { dry: false })).status);
       else {
-        const rows = await db.select({ id: tasks.id }).from(tasks).where(sql`${tasks.status} <> 'done'`).orderBy(sql`${tasks.dueEnd} asc nulls last`).limit(300);
+        const rows = await db.select({ id: tasks.id }).from(tasks).where(and(sql`${tasks.status} <> 'done'`, a.boardId ? eq(tasks.boardId, a.boardId) : undefined)).orderBy(sql`${tasks.dueEnd} asc nulls last`).limit(300);
         for (const s of await snapshotMany(rows.map((r) => r.id))) tally((await runOne(a, s, { dry: false, event: { type: "schedule", taskId: s.id, chain: [a.id], depth: 1 } })).status);
       }
     }

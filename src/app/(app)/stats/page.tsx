@@ -1,3 +1,4 @@
+import { currentBoardId } from "@/lib/boards";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { requireUser } from "@/lib/session";
@@ -28,13 +29,14 @@ function Bars({ title, data, color = "var(--blue)" }: { title: string; data: { l
 
 export default async function StatsPage() {
   await requireUser();
+  const boardId = await currentBoardId();
   const [totals, bySection, byLabel, byRegion, load, weekly] = await Promise.all([
-    db.execute(sql`select count(*)::int total, count(*) filter (where status <> 'done')::int open, count(*) filter (where status = 'done')::int done, count(*) filter (where status <> 'done' and due_end < current_date)::int overdue from tasks where parent_id is null`),
-    db.execute(sql`select coalesce(section::text, 'none') k, count(*) filter (where status <> 'done')::int open, count(*) filter (where status = 'done')::int done from tasks where parent_id is null group by 1`),
-    db.execute(sql`select o.name k, count(*)::int n from tasks t join task_option_links l on l.task_id = t.id join task_options o on o.id = l.option_id where o.kind = 'label' and t.parent_id is null and t.status <> 'done' group by 1 order by 2 desc`),
-    db.execute(sql`select o.name k, count(*)::int n from tasks t join task_option_links l on l.task_id = t.id join task_options o on o.id = l.option_id where o.kind = 'region' and t.parent_id is null and t.status <> 'done' group by 1 order by 2 desc limit 10`),
-    db.execute(sql`select u.name k, count(*) filter (where t.status <> 'done')::int open, count(*) filter (where t.status <> 'done' and t.due_end < current_date)::int overdue from task_assignees a join "user" u on u.id = a.user_id join tasks t on t.id = a.task_id where a.role = 'assignee' and t.parent_id is null group by 1 order by 2 desc limit 20`),
-    db.execute(sql`select to_char(w, 'MM-DD') k, (select count(*)::int from tasks where parent_id is null and created_at >= w and created_at < w + interval '7 days') created, (select count(*)::int from tasks where parent_id is null and completed_at >= w and completed_at < w + interval '7 days') completed from generate_series(date_trunc('week', now()) - interval '7 weeks', date_trunc('week', now()), interval '1 week') w order by w`),
+    db.execute(sql`select count(*)::int total, count(*) filter (where status <> 'done')::int open, count(*) filter (where status = 'done')::int done, count(*) filter (where status <> 'done' and due_end < current_date)::int overdue from tasks where parent_id is null and board_id = ${boardId}`),
+    db.execute(sql`select coalesce(section::text, 'none') k, count(*) filter (where status <> 'done')::int open, count(*) filter (where status = 'done')::int done from tasks where parent_id is null and board_id = ${boardId} group by 1`),
+    db.execute(sql`select o.name k, count(*)::int n from tasks t join task_option_links l on l.task_id = t.id join task_options o on o.id = l.option_id where o.kind = 'label' and t.parent_id is null and t.board_id = ${boardId} and t.status <> 'done' group by 1 order by 2 desc`),
+    db.execute(sql`select o.name k, count(*)::int n from tasks t join task_option_links l on l.task_id = t.id join task_options o on o.id = l.option_id where o.kind = 'region' and t.parent_id is null and t.board_id = ${boardId} and t.status <> 'done' group by 1 order by 2 desc limit 10`),
+    db.execute(sql`select u.name k, count(*) filter (where t.status <> 'done')::int open, count(*) filter (where t.status <> 'done' and t.due_end < current_date)::int overdue from task_assignees a join "user" u on u.id = a.user_id join tasks t on t.id = a.task_id where a.role = 'assignee' and t.parent_id is null and t.board_id = ${boardId} group by 1 order by 2 desc limit 20`),
+    db.execute(sql`select to_char(w, 'MM-DD') k, (select count(*)::int from tasks where parent_id is null and board_id = ${boardId} and created_at >= w and created_at < w + interval '7 days') created, (select count(*)::int from tasks where parent_id is null and board_id = ${boardId} and completed_at >= w and completed_at < w + interval '7 days') completed from generate_series(date_trunc('week', now()) - interval '7 weeks', date_trunc('week', now()), interval '1 week') w order by w`),
   ]);
 
   const t = rowsOf<{ total: number; open: number; done: number; overdue: number }>(totals)[0];
