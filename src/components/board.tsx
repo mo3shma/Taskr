@@ -91,7 +91,7 @@ function Column({
             <input
               name="title" autoFocus placeholder="Task title, then Enter"
               onBlur={() => setAdding(false)}
-              className="min-h-12 w-full border-2 border-ink bg-card px-3"
+              className="min-h-10 w-full border-2 border-ink bg-card px-3"
             />
             <Link
               href={`/tasks/new?section=${section.value === "none" ? "" : section.value}`}
@@ -103,14 +103,14 @@ function Column({
           </form>
         ) : (
           <div className="flex gap-2">
-            <button onClick={() => setAdding(true)} className="flex min-h-12 flex-1 items-center gap-2 border-2 border-dashed border-ink px-3 font-bold">
+            <button onClick={() => setAdding(true)} className="flex min-h-10 flex-1 items-center gap-2 border-2 border-dashed border-ink px-3 font-bold">
               <Plus size={18} /> New task
             </button>
             <Link
               href={`/tasks/new?section=${section.value === "none" ? "" : section.value}`}
               aria-label={`New ${section.label} task with all attributes`}
               title="Open full form"
-              className="flex size-12 items-center justify-center border-2 border-ink bg-card"
+              className="flex size-10 items-center justify-center border-2 border-ink bg-card"
             >
               <Maximize2 size={18} />
             </Link>
@@ -203,31 +203,31 @@ export function Board({
 
   return (
     <div>
-      <h1 className="mb-4 text-3xl font-bold">Tasks</h1>
+      <h1 className="mb-4 text-2xl font-bold">Tasks</h1>
 
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <label className="grid gap-1 text-xs font-bold">
           Search
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Task name" className="min-h-12 w-44 border-2 border-ink bg-card px-3 text-base" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Task name" className="min-h-10 w-44 border-2 border-ink bg-card px-3 text-sm" />
         </label>
         <label className="grid gap-1 text-xs font-bold">
           Person
-          <select value={who} onChange={(e) => setWho(e.target.value)} className="min-h-12 border-2 border-ink bg-card px-3 text-base">
+          <select value={who} onChange={(e) => setWho(e.target.value)} className="min-h-10 border-2 border-ink bg-card px-3 text-sm">
             <option value="">Everyone</option>
             {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </label>
         <label className="grid gap-1 text-xs font-bold">
           Department
-          <select value={dept} onChange={(e) => setDept(e.target.value)} className="min-h-12 border-2 border-ink bg-card px-3 text-base">
+          <select value={dept} onChange={(e) => setDept(e.target.value)} className="min-h-10 border-2 border-ink bg-card px-3 text-sm">
             <option value="">All</option>
             {labels.map((l) => <option key={l} value={l}>{l}</option>)}
           </select>
         </label>
-        <button type="button" aria-pressed={mine} onClick={() => setMine((v) => !v)} className={`min-h-12 border-2 border-ink px-3 font-bold ${mine ? "bg-accent text-[#111]" : "bg-card"}`}>
+        <button type="button" aria-pressed={mine} onClick={() => setMine((v) => !v)} className={`min-h-10 border-2 border-ink px-3 font-bold ${mine ? "bg-accent text-[#111]" : "bg-card"}`}>
           Mine
         </button>
-        <button type="button" aria-pressed={hideDone} onClick={() => setHideDone((v) => !v)} className={`min-h-12 border-2 border-ink px-3 font-bold ${hideDone ? "bg-accent text-[#111]" : "bg-card"}`}>
+        <button type="button" aria-pressed={hideDone} onClick={() => setHideDone((v) => !v)} className={`min-h-10 border-2 border-ink px-3 font-bold ${hideDone ? "bg-accent text-[#111]" : "bg-card"}`}>
           Hide completed
         </button>
       </div>
@@ -237,7 +237,7 @@ export function Board({
         {BOARD_COLUMNS.map((s) => (
           <button
             key={s.value} role="tab" aria-selected={tab === s.value} onClick={() => setTab(s.value)}
-            className={`min-h-12 shrink-0 border-2 border-ink px-3 font-bold ${tab === s.value ? "bg-accent text-[#111] shadow-[3px_3px_0_0_var(--ink)]" : "bg-card"}`}
+            className={`min-h-10 shrink-0 border-2 border-ink px-3 font-bold ${tab === s.value ? "bg-accent text-[#111] shadow-[2px_2px_0_0_var(--ink)]" : "bg-card"}`}
           >
             {s.label} <span className="font-mono text-xs">{shown(s.value).length}</span>
           </button>

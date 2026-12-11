@@ -29,7 +29,7 @@ export default async function ListPage({ searchParams }: { searchParams: Promise
     q.set("page", String(p));
     return `/list?${q}`;
   };
-  const sel = "min-h-12 border-2 border-ink bg-card px-3 text-base";
+  const sel = "min-h-10 border-2 border-ink bg-card px-3 text-sm";
 
   const groupOf = (r: (typeof rows)[number]) =>
     group === "project" ? (r.project ?? "No project")
@@ -37,7 +37,7 @@ export default async function ListPage({ searchParams }: { searchParams: Promise
     : null;
   return (
     <div>
-      <h1 className="mb-4 text-3xl font-bold">All tasks <span className="font-mono text-base text-muted">{total}</span></h1>
+      <h1 className="mb-4 text-2xl font-bold">All tasks <span className="font-mono text-sm text-muted">{total}</span></h1>
       <FilterBar
         f={f}
         opts={opts}

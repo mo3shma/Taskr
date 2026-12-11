@@ -18,13 +18,13 @@ export default async function ProjectsPage() {
   const canEdit = (me as { role?: string }).role !== "viewer";
 
   return (
-    <div className="grid max-w-4xl gap-6">
-      <h1 className="text-3xl font-bold">Projects</h1>
+    <div className="grid max-w-4xl gap-4">
+      <h1 className="text-2xl font-bold">Projects</h1>
       {canEdit && (
         <form action={createProject} className="brut-card flex flex-wrap items-end gap-3 p-4">
           <label className="grid flex-1 gap-1 text-sm font-bold">
             New project
-            <input name="name" required className="min-h-12 border-2 border-ink bg-card px-3" />
+            <input name="name" required className="min-h-10 border-2 border-ink bg-card px-3" />
           </label>
           <button className="brut-btn">Create</button>
         </form>
@@ -36,7 +36,7 @@ export default async function ProjectsPage() {
           return (
             <li key={p.id}>
               <Link href={`/list?project=${p.id}&status=all`} className="brut-card block p-4 hover:-translate-y-0.5">
-                <div className="text-xl font-bold">{p.name}</div>
+                <div className="text-lg font-bold">{p.name}</div>
                 <div className="mt-2 h-4 border-2 border-ink bg-card"><div className="h-full bg-green" style={{ width: `${pct}%` }} /></div>
                 <div className="mt-2 flex flex-wrap gap-3 font-mono text-xs">
                   <span>{pct}% done</span><span>{p.total} tasks</span>

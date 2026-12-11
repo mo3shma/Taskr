@@ -8,7 +8,7 @@ export function SignOut({ collapsed }: { collapsed?: boolean }) {
   const router = useRouter();
   return (
     <button
-      className="brut-card flex min-h-12 w-full items-center gap-3 px-3 font-bold"
+      className="brut-flat flex min-h-9 w-full items-center gap-3 px-3 text-sm font-semibold"
       aria-label="Sign out"
       title="Sign out"
       onClick={async () => {

@@ -46,7 +46,7 @@ export function ThemeToggle({ collapsed }: { collapsed?: boolean }) {
   const dark = mounted && resolvedTheme === "dark";
   return (
     <button
-      className="brut-card flex min-h-12 w-full items-center gap-3 px-3 font-bold"
+      className="brut-flat flex min-h-9 w-full items-center gap-3 px-3 text-sm font-semibold"
       onClick={() => setTheme(dark ? "light" : "dark")}
       aria-label="Toggle dark mode"
       title="Toggle dark mode"
@@ -64,13 +64,13 @@ export function AppShell({ children, isAdmin = false }: { children: React.ReactN
   return (
     <div className="flex min-h-dvh">
       <aside
-        className={`hidden shrink-0 flex-col gap-4 border-r-2 border-ink bg-card p-3 md:flex ${collapsed ? "w-[72px]" : "w-60"}`}
+        className={`hidden shrink-0 flex-col gap-4 border-r-2 border-ink bg-card p-3 md:flex ${collapsed ? "w-[72px]" : "w-52"}`}
       >
         <div className="flex items-center justify-between">
           {!collapsed && <span className="px-1 text-2xl font-bold">Taskr</span>}
           <button
             onClick={toggle}
-            className="flex size-12 items-center justify-center border-2 border-ink"
+            className="flex size-10 items-center justify-center border-2 border-ink"
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
             {collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
@@ -86,7 +86,7 @@ export function AppShell({ children, isAdmin = false }: { children: React.ReactN
                 title={label}
                 aria-label={label}
                 aria-current={active ? "page" : undefined}
-                className={`flex min-h-12 items-center gap-3 border-2 px-3 font-bold ${active ? "border-ink bg-accent text-[#111] shadow-[3px_3px_0_0_var(--ink)]" : "border-transparent hover:border-ink"}`}
+                className={`flex min-h-10 items-center gap-3 border-2 px-3 font-bold ${active ? "border-ink bg-accent text-[#111] shadow-[2px_2px_0_0_var(--ink)]" : "border-transparent hover:border-ink"}`}
               >
                 <Icon size={20} />
                 {!collapsed && <span>{label}</span>}
@@ -95,7 +95,7 @@ export function AppShell({ children, isAdmin = false }: { children: React.ReactN
           })}
         </nav>
         {isAdmin && (
-          <Link href="/admin" title="Users and invites" aria-label="Users and invites" className="brut-card flex min-h-12 items-center gap-3 px-3 font-bold">
+          <Link href="/admin" title="Users and invites" aria-label="Users and invites" className="brut-flat flex min-h-9 items-center gap-3 px-3 text-sm font-semibold">
             <Users size={20} />{!collapsed && <span>Users</span>}
           </Link>
         )}
@@ -103,7 +103,7 @@ export function AppShell({ children, isAdmin = false }: { children: React.ReactN
         <SignOut collapsed={collapsed} />
       </aside>
 
-      <main className="min-w-0 flex-1 p-4 pb-24 md:p-8 md:pb-8">{children}</main>
+      <main className="min-w-0 flex-1 p-4 pb-24 md:p-6 md:pb-8">{children}</main>
 
       <nav
         className="fixed inset-x-0 bottom-0 z-10 grid h-16 grid-cols-5 border-t-2 border-ink bg-card pb-[env(safe-area-inset-bottom)] md:hidden"

@@ -23,7 +23,7 @@ export function AiPanel({
         <button disabled={!enabled || pending} onClick={() => run("Risk flags", risks)} className="brut-btn disabled:opacity-50">Risk flags</button>
       </div>
       <form onSubmit={(e) => { e.preventDefault(); run("Answer", () => ask(q)); }} className="flex flex-wrap gap-2">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask in plain words: who is overloaded? what is late in Tech Issues?" className="min-h-12 flex-1 border-2 border-ink bg-card px-3" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask in plain words: who is overloaded? what is late in Tech Issues?" className="min-h-10 flex-1 border-2 border-ink bg-card px-3" />
         <button disabled={!enabled || pending} className="brut-btn disabled:opacity-50">Ask</button>
       </form>
       {pending && <p className="font-mono text-sm">Thinking…</p>}
