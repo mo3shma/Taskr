@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { switchBoard } from "@/app/(app)/boards/actions";
+import { setBoardReadOnly, switchBoard } from "@/app/(app)/boards/actions";
 import { NewBoardDialog } from "./new-board-dialog";
 
 export type BoardOpt = { id: string; name: string; year: number; readOnly: boolean };
@@ -24,7 +24,13 @@ export function BoardSwitcher({ boards, currentId, isAdmin = false }: { boards: 
       >
         {boards.map((b) => <option key={b.id} value={b.id}>{b.name}{b.readOnly ? " (read only)" : ""}</option>)}
       </select>
-      {cur?.readOnly && <span>Read only</span>}
+      {cur?.readOnly && <span>Read only: nobody can edit this board</span>}
+      {isAdmin && cur && (
+        <button type="button" disabled={pending} onClick={() => start(async () => { if (cur.readOnly || confirm(`Make "${cur.name}" read-only? Nobody will be able to edit it until you unlock it.`)) { await setBoardReadOnly(cur.id, !cur.readOnly); router.refresh(); } })}
+          className="rounded-md px-1 py-1 text-left text-sm font-medium text-ink hover:bg-accent">
+          {cur.readOnly ? "Unlock this board" : "Make this board read-only"}
+        </button>
+      )}
       {isAdmin && <button type="button" onClick={() => setDlg(true)} className="rounded-md px-1 py-1 text-left text-sm font-medium text-ink hover:bg-accent">+ New board</button>}
       {dlg && <NewBoardDialog boards={boards} currentId={currentId} onClose={() => setDlg(false)} />}
     </label>

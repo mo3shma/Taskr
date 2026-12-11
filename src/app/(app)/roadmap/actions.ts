@@ -27,14 +27,14 @@ function normPeriod(t: "year" | "quarter" | "month", p: number) {
 }
 
 export async function createItem(fd: FormData) {
-  const u = await requireEditor();
+  const u = await requireEditor(fd);
   const d = itemSchema.parse({ ...Object.fromEntries(fd), projectId: fd.get("projectId") || null });
   await db.insert(roadmapItems).values({ ...d, boardId: await currentBoardId(), notes: d.notes || null, period: normPeriod(d.periodType, d.period), createdBy: u.id });
   revalidatePath("/roadmap");
 }
 
 export async function updateItem(fd: FormData) {
-  await requireEditor();
+  await requireEditor(fd);
   const id = z.string().uuid().parse(fd.get("id"));
   const d = z.object({
     title: z.string().trim().min(1).max(300),
@@ -49,7 +49,7 @@ export async function updateItem(fd: FormData) {
 }
 
 export async function deleteItem(fd: FormData) {
-  await requireEditor();
+  await requireEditor(fd);
   await db.delete(roadmapItems).where(eq(roadmapItems.id, z.string().uuid().parse(fd.get("id"))));
   revalidatePath("/roadmap");
 }
@@ -73,7 +73,7 @@ Reply ONLY with JSON: {"analysis": string (3 to 5 bullet lines, each starting wi
 Max 12 suggestions. Prefer concrete, outcome-based titles. Never invent task ids.`;
 
 export async function runAiReview(fd: FormData) {
-  await requireEditor();
+  await requireEditor(fd);
   const boardId = await currentBoardId();
   if (!aiEnabled()) return;
   const year = z.coerce.number().int().parse(fd.get("year"));
@@ -127,7 +127,7 @@ export async function runAiReview(fd: FormData) {
 }
 
 export async function decideSuggestion(fd: FormData) {
-  const u = await requireEditor();
+  const u = await requireEditor(fd);
   const id = z.string().uuid().parse(fd.get("id"));
   const accept = fd.get("decision") === "accept";
   const [s] = await db.select().from(roadmapSuggestions).where(eq(roadmapSuggestions.id, id));
@@ -157,7 +157,7 @@ export async function decideSuggestion(fd: FormData) {
 }
 
 export async function clearNotes(fd: FormData) {
-  await requireEditor();
+  await requireEditor(fd);
   const ids = fd.getAll("id").map(String);
   if (ids.length) await db.delete(roadmapNotes).where(inArray(roadmapNotes.id, ids));
   revalidatePath("/roadmap");

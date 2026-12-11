@@ -29,7 +29,7 @@ export async function createTaskFull(formData: FormData) {
 }
 
 export async function updateTask(formData: FormData): Promise<{ changed: boolean }> {
-  const user = await requireEditor();
+  const user = await requireEditor(formData);
   const id = z.uuid().parse(formData.get("id"));
   const { base, ...rel } = parseTaskForm(formData);
   // Autosave sends only the fields the person actually edited (`_dirty`), so a stale form
@@ -68,7 +68,7 @@ export async function updateTask(formData: FormData): Promise<{ changed: boolean
 }
 
 export async function deleteTask(formData: FormData) {
-  await requireEditor();
+  await requireEditor(formData);
   const id = z.uuid().parse(formData.get("id"));
   await db.delete(tasks).where(eq(tasks.id, id));
   revalidatePath("/board");
@@ -76,7 +76,7 @@ export async function deleteTask(formData: FormData) {
 }
 
 export async function addSubtask(formData: FormData) {
-  const user = await requireEditor();
+  const user = await requireEditor(formData);
   const parentId = z.uuid().parse(formData.get("parentId"));
   const title = z.string().trim().min(1).max(300).parse(formData.get("title"));
   const assignee = z.string().min(1).max(100).optional().catch(undefined).parse(formData.get("assignee") || undefined);
@@ -99,7 +99,7 @@ export async function addSubtask(formData: FormData) {
 }
 
 export async function toggleSubtask(formData: FormData) {
-  const user = await requireEditor();
+  const user = await requireEditor(formData);
   const id = z.uuid().parse(formData.get("id"));
   const parentId = z.uuid().parse(formData.get("parentId"));
   const [t] = await db.select({ status: tasks.status }).from(tasks).where(and(eq(tasks.id, id), eq(tasks.parentId, parentId)));
@@ -114,7 +114,7 @@ export async function toggleSubtask(formData: FormData) {
 }
 
 export async function addComment(formData: FormData) {
-  const user = await requireEditor();
+  const user = await requireEditor(formData);
   const taskId = z.uuid().parse(formData.get("taskId"));
   const body = z.string().trim().min(1).max(20000).parse(formData.get("body"));
   await db.insert(comments).values({ taskId, userId: user.id, body });
@@ -124,7 +124,7 @@ export async function addComment(formData: FormData) {
 }
 
 export async function deleteComment(formData: FormData) {
-  const user = await requireEditor();
+  const user = await requireEditor(formData);
   const id = z.uuid().parse(formData.get("id"));
   const [c] = await db.select().from(comments).where(eq(comments.id, id));
   if (!c) return;
@@ -134,7 +134,7 @@ export async function deleteComment(formData: FormData) {
 }
 
 export async function addBlocker(formData: FormData) {
-  await requireEditor();
+  await requireEditor(formData);
   const taskId = z.uuid().parse(formData.get("taskId"));
   const blockedById = z.uuid().parse(formData.get("blockedById"));
   if (taskId === blockedById) return;
@@ -143,7 +143,7 @@ export async function addBlocker(formData: FormData) {
 }
 
 export async function removeBlocker(formData: FormData) {
-  await requireEditor();
+  await requireEditor(formData);
   const taskId = z.uuid().parse(formData.get("taskId"));
   const blockedById = z.uuid().parse(formData.get("blockedById"));
   await db.delete(taskDependencies).where(and(eq(taskDependencies.taskId, taskId), eq(taskDependencies.blockedById, blockedById)));
@@ -151,7 +151,7 @@ export async function removeBlocker(formData: FormData) {
 }
 
 export async function addLink(formData: FormData) {
-  const user = await requireEditor();
+  const user = await requireEditor(formData);
   const taskId = z.uuid().parse(formData.get("taskId"));
   let raw = String(formData.get("url") ?? "").trim();
   if (raw && !/^[a-z][a-z0-9+.-]*:/i.test(raw)) raw = `https://${raw}`;
@@ -165,7 +165,7 @@ export async function addLink(formData: FormData) {
 }
 
 export async function deleteLink(formData: FormData) {
-  const user = await requireEditor();
+  const user = await requireEditor(formData);
   const id = z.uuid().parse(formData.get("id"));
   const [a] = await db.select().from(attachments).where(eq(attachments.id, id));
   if (!a) return;
