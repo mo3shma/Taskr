@@ -54,10 +54,18 @@ export async function GET(req: Request) {
     const p = await load();
     if (!p || p.state !== "running" || p.day !== day) return NextResponse.json({ skipped: true, progress: p });
     try {
-      const to = Math.min(SIM_DAYS, day + STEP);
-      const r = await simulateDays(day, to);
-      p.day = to;
-      p.log.push(`days ${day}-${to}: ${r.created} tasks, ${r.comments} comments, ${r.completed} done, ${r.toUat} to UAT, ${r.reopened} reopened`);
+      // Several chunks per request (up to ~40s) means fewer chain links to go wrong.
+      const t0 = Date.now();
+      let cur = day;
+      while (cur < SIM_DAYS && (cur === day || Date.now() - t0 < 38000)) {
+        const to = Math.min(SIM_DAYS, cur + STEP);
+        const r = await simulateDays(cur, to);
+        p.day = to;
+        p.log.push(`days ${cur}-${to}: ${r.created} tasks, ${r.comments} comments, ${r.completed} done, ${r.toUat} to UAT, ${r.reopened} reopened`);
+        cur = to;
+        await save(p);
+      }
+      const to = cur;
       if (to >= SIM_DAYS) { await simRoadmap(); p.state = "done"; p.log.push("roadmap created; finished"); }
       await save(p);
       if (p.state === "running") chain(url, to);
