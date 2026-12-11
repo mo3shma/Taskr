@@ -22,7 +22,7 @@ export type Trigger =
 
 export type Cmp = "eq" | "neq" | "contains" | "empty" | "not_empty" | "lt" | "gt";
 export type Rule = { field: string; cmp: Cmp; value?: string };
-export type Conditions = { op: "and" | "or"; rules: Rule[] };
+export type Conditions = { op: "and" | "or"; rules: Rule[]; /** extra rules that must ALL hold, on top of rules */ all?: Rule[] };
 
 export type Action =
   | { type: "set_field"; field: string; value: string }

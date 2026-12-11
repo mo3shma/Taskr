@@ -53,6 +53,7 @@ export function evalRule(s: Snap, r: Rule): boolean {
 }
 
 export function evalConditions(s: Snap, c: Conditions | null | undefined): boolean {
+  if (c?.all?.length && !c.all.every((r) => evalRule(s, r))) return false;
   const rules = c?.rules ?? [];
   if (!rules.length) return true;
   return c!.op === "or" ? rules.some((r) => evalRule(s, r)) : rules.every((r) => evalRule(s, r));
@@ -206,6 +207,10 @@ async function applyPatch(snap: Snap, patch: Record<string, unknown>, auto: Auto
   if (patch.status && patch.status !== "done") set.completedAt = null;
   await db.update(tasks).set(set).where(eq(tasks.id, snap.id));
   await db.insert(activity).values({ taskId: snap.id, userId: null, action: `automation “${auto.name}” changed ${Object.keys(patch).join(", ")}` });
+  // A parent's sections change carries its sub-tasks along (no events, so nothing re-triggers).
+  if (!snap.parentId && "section" in patch) {
+    await db.update(tasks).set({ section: patch.section as never, updatedAt: new Date() }).where(eq(tasks.parentId, snap.id));
+  }
   const after = (await snapshotTask(snap.id))!;
   await emitChange(snap, after, { chain: [...(event?.chain ?? []), auto.id], depth: (event?.depth ?? 0) + 1 });
   return after;

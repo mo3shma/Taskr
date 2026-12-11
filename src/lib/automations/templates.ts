@@ -11,9 +11,9 @@ export const TEMPLATES: Tpl[] = [
   {
     key: "notion_completed_to_uat", enabled: true,
     name: "Completed in backlog or progress: move to UAT",
-    description: "Recreates the Notion automation. When a task is marked completed while in Sprint Backlog, Product Backlog or In Progress, move it to UAT.",
+    description: "Recreates the Notion automation. When a task is marked completed while in Sprint Backlog, Product Backlog or In Progress, move it to UAT together with its sub-tasks. Sub-tasks on their own never trigger it.",
     trigger: { type: "field_changed", field: "status", to: "done" },
-    conditions: { op: "or", rules: [
+    conditions: { op: "or", all: [{ field: "isSubtask", cmp: "eq", value: "false" }], rules: [
       { field: "section", cmp: "eq", value: "sprint_backlog" },
       { field: "section", cmp: "eq", value: "product_backlog" },
       { field: "section", cmp: "eq", value: "in_progress" },
