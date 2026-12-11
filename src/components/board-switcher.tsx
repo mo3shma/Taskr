@@ -27,11 +27,11 @@ export function BoardSwitcher({ boards, currentId, isAdmin = false }: { boards: 
       {cur?.readOnly && <span>Read only: nobody can edit this board</span>}
       {isAdmin && cur && (
         <button type="button" disabled={pending} onClick={() => start(async () => { if (cur.readOnly || confirm(`Make "${cur.name}" read-only? Nobody will be able to edit it until you unlock it.`)) { await setBoardReadOnly(cur.id, !cur.readOnly); router.refresh(); } })}
-          className="rounded-md px-1 py-1 text-left text-sm font-medium text-ink hover:bg-accent">
+          className="rounded-md px-1 py-1 text-left text-sm font-medium text-ink hover:bg-accent max-md:hidden">
           {cur.readOnly ? "Unlock this board" : "Make this board read-only"}
         </button>
       )}
-      {isAdmin && <button type="button" onClick={() => setDlg(true)} className="rounded-md px-1 py-1 text-left text-sm font-medium text-ink hover:bg-accent">+ New board</button>}
+      {isAdmin && <button type="button" onClick={() => setDlg(true)} className="rounded-md px-1 py-1 text-left text-sm font-medium text-ink hover:bg-accent max-md:hidden">+ New board</button>}
       {dlg && <NewBoardDialog boards={boards} currentId={currentId} onClose={() => setDlg(false)} />}
     </label>
   );
