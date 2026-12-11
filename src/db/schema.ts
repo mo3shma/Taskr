@@ -108,6 +108,7 @@ export const tasks = pgTable("tasks", {
   // Notion "Assignee_status": personal triage bucket (inbox | upcoming)
   triage: text("triage"),
   notionPageId: text("notion_page_id").unique(),
+  notionSyncedAt: timestamp("notion_synced_at"),
   importBatchId: text("import_batch_id"),
   createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -142,6 +143,7 @@ export const comments = pgTable("comments", {
   taskId: uuid("task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
   userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
   body: text("body").notNull(),
+  notionId: text("notion_id").unique(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

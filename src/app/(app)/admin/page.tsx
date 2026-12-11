@@ -3,7 +3,7 @@ import { desc, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { invites, user } from "@/db/schema";
 import { requireAdmin } from "@/lib/session";
-import { createInvite, mergePlaceholderInto, removeNotionImport, renamePlaceholder, runNotionImport } from "./actions";
+import { createInvite, mergePlaceholderInto, removeNotionImport, renamePlaceholder, runNotionImport, syncNotionStep } from "./actions";
 import { ImportPanel } from "@/components/import-panel";
 
 export const maxDuration = 60;
@@ -43,7 +43,7 @@ export default async function AdminPage() {
 
       <Link href="/admin/data" className="brut-flat w-fit px-3 py-2 text-sm font-semibold">Data tools: backup, delete all tasks, simulate</Link>
 
-      <ImportPanel configured={!!process.env.NOTION_TOKEN} run={runNotionImport} remove={removeNotionImport} />
+      <ImportPanel configured={!!process.env.NOTION_TOKEN} run={runNotionImport} remove={removeNotionImport} sync={syncNotionStep} />
 
       {imported.length > 0 && (
         <section className="brut-card p-4">

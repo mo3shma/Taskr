@@ -42,6 +42,19 @@ export async function runNotionImport(): Promise<{ ok: boolean; text: string }> 
   }
 }
 
+export async function syncNotionStep(reset: boolean) {
+  const admin = await requireAdmin();
+  const { resetSync, syncNotionBatch } = await import("@/lib/notion-sync");
+  if (reset) await resetSync();
+  try {
+    const r = await syncNotionBatch(admin.id, 12);
+    if (r.remaining === 0) revalidatePath("/", "layout");
+    return { ok: true as const, ...r };
+  } catch (e) {
+    return { ok: false as const, error: e instanceof Error ? e.message : "Sync failed" };
+  }
+}
+
 export async function removeNotionImport(): Promise<{ ok: boolean; text: string }> {
   await requireAdmin();
   const { removeImported } = await import("@/lib/notion-import");
