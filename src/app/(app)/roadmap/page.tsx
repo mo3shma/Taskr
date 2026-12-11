@@ -5,6 +5,8 @@ import { projects, roadmapSuggestions, tasks } from "@/db/schema";
 import { requireUser } from "@/lib/session";
 import { aiEnabled } from "@/lib/ai";
 import { loadRoadmap, recentNotes, MONTH_NAMES, QUARTER_MONTHS, type RoadmapItem } from "@/lib/roadmap";
+import { RoadmapGantt, pctOf } from "@/components/roadmap-gantt";
+import { Kpi, Donut, C } from "@/components/charts";
 import { clearNotes, createItem, decideSuggestion, deleteItem, runAiReview, updateItem } from "./actions";
 
 const field = "min-h-11 border-2 border-ink bg-card px-2 text-sm";
@@ -89,6 +91,46 @@ export default async function RoadmapPage({ searchParams }: { searchParams: Prom
         </div>
       </div>
 
+      {(() => {
+        const live = items.filter((i) => i.status !== "dropped");
+        const avg = live.length ? Math.round(live.reduce((a, i) => a + pctOf(i), 0) / live.length) : 0;
+        const by = (st: string) => items.filter((i) => i.status === st).length;
+        return (
+          <>
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+              <Kpi label="Plan items" value={live.length} hint={`${items.filter((i) => i.periodType === "year").length} year goal(s)`} color={C.blue} />
+              <Kpi label="Average progress" value={`${avg}%`} color={C.green} />
+              <Kpi label="Active now" value={by("active")} color={C.teal} />
+              <Kpi label="Done" value={by("done")} hint={`${by("planned")} still planned`} color={C.violet} />
+            </div>
+            <RoadmapGantt items={items} year={year} />
+            <div className="grid gap-4 md:grid-cols-2">
+              <section className="brut-card grid gap-2 p-4">
+                <h2 className="text-lg font-bold">Progress by quarter</h2>
+                {[1, 2, 3, 4].map((qn) => {
+                  const its = items.filter((i) => i.status !== "dropped" && ((i.periodType === "quarter" && i.period === qn) || (i.periodType === "month" && QUARTER_MONTHS[qn].includes(i.period))));
+                  const p = its.length ? Math.round(its.reduce((a, i) => a + pctOf(i), 0) / its.length) : 0;
+                  return (
+                    <div key={qn} className="grid grid-cols-[2rem_1fr_6rem] items-center gap-2 text-sm">
+                      <b>Q{qn}</b>
+                      <span className="h-4 border-2 border-ink bg-card"><span className="block h-full" style={{ width: `${p}%`, background: C.green }} /></span>
+                      <span className="text-right font-mono text-xs">{p}% · {its.length} item{its.length === 1 ? "" : "s"}</span>
+                    </div>
+                  );
+                })}
+              </section>
+              <section className="brut-card p-4">
+                <h2 className="mb-2 text-lg font-bold">Status mix</h2>
+                <Donut center={String(items.length)} unit="items" data={[
+                  { label: "Planned", value: by("planned"), color: "#8e6bd8" }, { label: "Active", value: by("active"), color: "#2fbf71" },
+                  { label: "Done", value: by("done"), color: "#1fb5a8" }, { label: "Dropped", value: by("dropped"), color: "#9a9a9a" },
+                ]} />
+              </section>
+            </div>
+          </>
+        );
+      })()}
+
       {canEdit && (
         <section className="brut-card grid gap-3 p-4">
           <h2 className="text-lg font-bold">AI planner {!ai && <span className="font-mono text-xs text-muted">(add GEMINI_API_KEY to enable)</span>}</h2>
@@ -120,13 +162,16 @@ export default async function RoadmapPage({ searchParams }: { searchParams: Prom
               })}
             </ul>
           )}
-          {notes.map((n) => (
-            <div key={n.id} className="border-2 border-ink bg-card p-3 text-sm">
-              <div className="mb-1 font-mono text-xs uppercase text-muted">{n.kind === "analysis" ? "Analysis" : "Planning notes"} · {n.createdAt.toISOString().slice(0, 10)}</div>
-              <div className="whitespace-pre-wrap">{n.body}</div>
-              <form action={clearNotes} className="mt-2"><input type="hidden" name="id" value={n.id} /><button className="font-mono text-xs underline">dismiss</button></form>
-            </div>
-          ))}
+          {notes.map((n) => {
+            const lines = n.body.split("\n").map((l) => l.replace(/^[\s*\-•#>]+/, "").replace(/\*\*/g, "").trim()).filter((l) => l.length > 3).slice(0, 6);
+            return (
+              <div key={n.id} className="grid gap-1.5 border-2 border-ink bg-card p-3 text-sm" style={{ borderLeft: "8px solid #f5a524" }}>
+                <div className="font-mono text-xs uppercase text-muted">{n.kind === "analysis" ? "AI analysis" : "AI planning notes"} · {n.createdAt.toISOString().slice(0, 10)}</div>
+                <ul className="grid gap-1">{lines.map((l, i) => <li key={i} className="flex gap-2"><span aria-hidden>▸</span><span>{l.length > 180 ? `${l.slice(0, 177)}…` : l}</span></li>)}</ul>
+                <form action={clearNotes}><input type="hidden" name="id" value={n.id} /><button className="font-mono text-xs underline">dismiss</button></form>
+              </div>
+            );
+          })}
         </section>
       )}
 

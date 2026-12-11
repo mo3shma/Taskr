@@ -19,22 +19,26 @@ async function guard<T>(fn: () => Promise<T>): Promise<T | { ok: false; text: st
   }
 }
 
-export async function weeklySummary(): Promise<AiResult> {
-  await requireUser();
-  if (!aiEnabled()) return { ok: false, text: "AI is not configured." };
-  return guard(async () => ({
-    ok: true,
-    text: await aiText(SYS, `Write a weekly summary for the team lead: what moved (created vs completed last 7 days), who is loaded, what is stuck, and 3 suggested focus points for next week.\n\nDATA:\n${JSON.stringify(await workspaceSnapshot())}`),
-  }));
-}
+export type Callout = { tone: "risk" | "win" | "focus" | "info"; title: string; text: string };
+export type AiRead = { ok: boolean; error?: string; headline?: string; callouts?: Callout[] };
 
-export async function riskFlags(): Promise<AiResult> {
+/** One structured read for the dashboard: a headline plus short callouts (no walls of text). */
+export async function aiRead(): Promise<AiRead> {
   await requireUser();
-  if (!aiEnabled()) return { ok: false, text: "AI is not configured." };
-  return guard(async () => ({
-    ok: true,
-    text: await aiText(SYS, `List the top risks: overdue work, overloaded people, sections piling up, projects slipping. Rank by severity (High/Medium/Low) with one line of suggested action each.\n\nDATA:\n${JSON.stringify(await workspaceSnapshot())}`),
-  }));
+  if (!aiEnabled()) return { ok: false, error: "AI is not configured." };
+  try {
+    const r = await aiJson<{ headline?: string; callouts?: Callout[] }>(
+      SYS + ` Reply ONLY with JSON {"headline": string (max 14 words), "callouts": [{"tone": "risk"|"win"|"focus"|"info", "title": string (max 6 words), "text": string (max 22 words, name people/tasks and numbers)}]}. Give 5 to 7 callouts: risks first, then wins, then 2 focus points for next week.`,
+      JSON.stringify(await workspaceSnapshot()),
+    );
+    const callouts = (r.callouts ?? []).filter((c) => c && c.title && c.text).slice(0, 8).map((c) => ({
+      tone: (["risk", "win", "focus", "info"].includes(c.tone) ? c.tone : "info") as Callout["tone"],
+      title: String(c.title).slice(0, 60), text: String(c.text).slice(0, 220),
+    }));
+    return { ok: true, headline: String(r.headline ?? "").slice(0, 120), callouts };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "AI request failed" };
+  }
 }
 
 export async function askQuestion(question: string): Promise<AiResult> {
@@ -44,7 +48,7 @@ export async function askQuestion(question: string): Promise<AiResult> {
   if (!aiEnabled()) return { ok: false, text: "AI is not configured." };
   return guard(async () => ({
     ok: true,
-    text: await aiText(SYS, `Answer the question from the data. If the data cannot answer it, say what is missing.\n\nQUESTION: ${qn.data}\n\nDATA:\n${JSON.stringify(await workspaceSnapshot())}`),
+    text: await aiText(SYS + " Answer in at most 4 short bullet points.", `QUESTION: ${qn.data}\n\nDATA:\n${JSON.stringify(await workspaceSnapshot())}`),
   }));
 }
 
