@@ -9,7 +9,7 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, arrayMove, horizontalListSortingStrategy, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Check, GripVertical, Maximize2, Play, Plus } from "lucide-react";
+import { Check, GripVertical, Maximize2, Plus } from "lucide-react";
 import { BOARD_COLUMNS, type BoardSection, type BoardTask } from "@/lib/tasks";
 import { createTask, moveTask, saveColumnOrder, setTaskStatus } from "@/app/(app)/board/actions";
 
@@ -33,21 +33,21 @@ function Card({ task, onStatus }: { task: BoardTask; onStatus: (id: string, stat
       onClick={(e) => { if (!(e.target as HTMLElement).closest("a,button")) router.push(`/tasks/${task.id}`); }}
       data-overdue={task.overdue || undefined}
     >
-      <div className="flex items-start gap-2">
-        <button
-          type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => onStatus(task.id, task.status === "done" ? "not_started" : "done")}
-          aria-label={task.status === "done" ? "Mark not done" : "Mark complete"} title={task.status === "done" ? "Completed. Click to reopen" : "Mark complete"}
-          className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border ${task.status === "done" ? "border-transparent bg-[var(--primary)] text-white" : "border-ink text-transparent hover:text-muted"}`}
-        ><Check size={13} /></button>
-        <Link href={`/tasks/${task.id}`} className={`block min-w-0 flex-1 font-medium leading-snug ${task.status === "done" ? "text-muted line-through" : ""}`} draggable={false}>
-          {task.title}
-        </Link>
+      <Link href={`/tasks/${task.id}`} className={`block font-medium leading-snug ${task.status === "done" ? "text-muted" : ""}`} draggable={false}>
+        {task.title}
+      </Link>
+      <div className="mt-2 flex gap-2 text-xs font-medium">
         <button
           type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => onStatus(task.id, task.status === "in_progress" ? "not_started" : "in_progress")}
           disabled={task.status === "done"} aria-pressed={task.status === "in_progress"}
-          aria-label={task.status === "in_progress" ? "Stop: mark not started" : "Mark in progress"} title={task.status === "in_progress" ? "In progress. Click to stop" : "Mark in progress"}
-          className={`flex size-6 shrink-0 items-center justify-center rounded-md ${task.status === "in_progress" ? "bg-[#bcd6ea] text-[#111]" : "text-muted hover:bg-accent"} disabled:opacity-30`}
-        ><Play size={13} /></button>
+          title={task.status === "in_progress" ? "In progress. Click to stop" : "Mark in progress"}
+          className={`flex items-center gap-1.5 rounded-md border px-2 py-1 disabled:opacity-40 ${task.status === "in_progress" ? "border-transparent bg-[#f5c242] text-[#111]" : "border-ink/40 text-muted hover:bg-accent"}`}
+        ><Check size={13} /> In progress</button>
+        <button
+          type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => onStatus(task.id, task.status === "done" ? "not_started" : "done")}
+          aria-pressed={task.status === "done"} title={task.status === "done" ? "Completed. Click to reopen" : "Mark complete"}
+          className={`flex items-center gap-1.5 rounded-md border px-2 py-1 ${task.status === "done" ? "border-transparent bg-emerald-600 text-white" : "border-ink/40 text-muted hover:bg-accent"}`}
+        ><Check size={13} /> Complete</button>
       </div>
       <div className="mt-2 flex flex-wrap gap-1.5 font-mono text-xs">
         {task.overdue && (
