@@ -115,7 +115,7 @@ export async function toggleSubtask(formData: FormData) {
 export async function addComment(formData: FormData) {
   const user = await requireEditor();
   const taskId = z.uuid().parse(formData.get("taskId"));
-  const body = z.string().trim().min(1).max(5000).parse(formData.get("body"));
+  const body = z.string().trim().min(1).max(20000).parse(formData.get("body"));
   await db.insert(comments).values({ taskId, userId: user.id, body });
   await db.insert(activity).values({ taskId, userId: user.id, action: "commented" });
   await emitSimple("comment_added", taskId, user.id);
