@@ -158,6 +158,7 @@ export function Board({
   const [prev, setPrev] = useState(initial);
   const [active, setActive] = useState<BoardTask | null>(null);
   const [tab, setTab] = useState<BoardSection>("sprint_backlog");
+  const [toast, setToast] = useState("");
   const [hideDone, setHideDone] = useState(true);
   const [mine, setMine] = useState(false);
   const [who, setWho] = useState("");
@@ -196,10 +197,16 @@ export function Board({
   const shown = (s: BoardSection) => bySection(s).filter(visible);
 
   function onStatus(id: string, status: BoardTask["status"]) {
+    const oldSection = tasks.find((t) => t.id === id)?.section ?? null;
+    const secLabel = (v: string | null) => BOARD_COLUMNS.find((c) => c.value === (v ?? "none"))?.label ?? "No section";
     setTasks((ts) => ts.map((t) => (t.id === id ? { ...t, status } : t)));
     start(async () => {
       try {
         const r = await setTaskStatus({ id, status });
+        if (status === "done") {
+          setToast(r.section !== oldSection ? `Completed. Automation moved it to ${secLabel(r.section)}.` : `Completed. No automation moved it: the UAT rule only applies in Sprint Backlog, Product Backlog or In Progress (this task is in ${secLabel(r.section)}).`);
+          setTimeout(() => setToast(""), 6000);
+        }
         setTasks((ts) => ts.map((t) => (t.id === id ? { ...t, status: r.status as BoardTask["status"], section: (r.section ?? t.section) as BoardSection } : t)));
       } catch {
         setTasks(initial);
@@ -306,6 +313,7 @@ export function Board({
         </select>
       </div>
 
+      {toast && <div role="status" className="fixed bottom-4 left-1/2 z-50 max-w-[90vw] -translate-x-1/2 rounded-lg bg-[#111] px-4 py-2 text-sm text-white shadow-lg">{toast}</div>}
       <DndContext sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragEnd={onDragEnd}>
         <SortableContext items={order.map((v) => `sec:${v}`)} strategy={horizontalListSortingStrategy}>
         <div className="flex gap-4 md:overflow-x-auto md:pb-6">
