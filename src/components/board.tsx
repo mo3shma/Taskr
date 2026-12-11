@@ -87,7 +87,7 @@ function Column({
     <section
       ref={setSortRef}
       style={{ transform: CSS.Translate.toString(transform), transition, opacity: isDragging ? 0.6 : 1, zIndex: isDragging ? 20 : undefined }}
-      className={`flex shrink-0 flex-col gap-2 md:max-h-full md:overflow-y-auto md:pr-1 ${className ?? ""}`} aria-label={section.label}
+      className={`flex shrink-0 flex-col gap-2 ${className ?? ""}`} aria-label={section.label}
     >
       <header className="group sticky top-0 z-10 flex items-center justify-between rounded-md px-2 py-1.5" style={{ background: section.color }}>
         <div className="flex min-w-0 items-center gap-1">
@@ -159,13 +159,13 @@ export function Board({
   const [tab, setTab] = useState<BoardSection>("sprint_backlog");
   const [toast, setToast] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
-  // On desktop the board fills the rest of the screen: columns scroll up and down inside it, and the board's own
-  // plain scrollbar sits at the bottom of the screen for sideways scrolling.
+  // On desktop the board is ONE scroll area that fills the rest of the screen to the bottom edge: one vertical and one
+  // horizontal scrollbar for the whole board (column headers stay pinned). The -mb-10 above cancels the page's bottom padding.
   useEffect(() => {
     const fit = () => {
       const el = scrollRef.current;
       if (!el) return;
-      if (window.matchMedia("(min-width: 768px)").matches) el.style.height = `${Math.max(320, window.innerHeight - el.getBoundingClientRect().top - 40)}px`;
+      if (window.matchMedia("(min-width: 768px)").matches) el.style.height = `${Math.max(320, window.innerHeight - el.getBoundingClientRect().top)}px`;
       else el.style.height = "";
     };
     fit();
@@ -287,7 +287,7 @@ export function Board({
   }
 
   return (
-    <div>
+    <div className="md:-mb-10">
       <h1 className="mb-4 text-2xl font-bold">Tasks</h1>
 
       <div className="mb-4 grid grid-cols-2 items-end gap-2 sm:flex sm:flex-wrap sm:gap-3">
@@ -331,7 +331,7 @@ export function Board({
       {toast && <div role="status" className="fixed bottom-4 left-1/2 z-50 max-w-[90vw] -translate-x-1/2 rounded-lg bg-[#111] px-4 py-2 text-sm text-white shadow-lg">{toast}</div>}
       <DndContext sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragEnd={onDragEnd}>
         <SortableContext items={order.map((v) => `sec:${v}`)} strategy={horizontalListSortingStrategy}>
-        <div ref={scrollRef} className="flex gap-4 md:overflow-x-auto md:overflow-y-hidden">
+        <div ref={scrollRef} className="flex gap-4 md:overflow-auto">
           {cols.map((s) => (
             <Column
               key={s.value} section={s} tasks={shown(s.value)} canEdit={canEdit} onAdd={onAdd} onStatus={onStatus}
