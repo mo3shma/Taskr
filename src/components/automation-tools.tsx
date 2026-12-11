@@ -36,3 +36,16 @@ export function RunNow({ run }: { run: () => Promise<{ text: string }> }) {
     </span>
   );
 }
+
+export function SelfTest({ id, run, label }: { id: string; run: (id: string) => Promise<{ text: string }>; label: string }) {
+  const [out, setOut] = useState("");
+  const [pending, start] = useTransition();
+  return (
+    <div className="grid gap-2">
+      <button type="button" className="brut-flat min-h-9 w-fit px-3 text-sm font-semibold" disabled={pending} onClick={() => start(async () => setOut((await run(id)).text))}>
+        {pending ? "Testing…" : label}
+      </button>
+      {out && <pre className="whitespace-pre-wrap border border-ink/40 bg-card p-2 text-xs">{out}</pre>}
+    </div>
+  );
+}

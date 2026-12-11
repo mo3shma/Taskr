@@ -71,6 +71,13 @@
       "when": 1796968500000,
       "tag": "0009_only_uat_automation",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796969000000,
+      "tag": "0010_automation_verified",
+      "breakpoints": true
     }
   ]
 }

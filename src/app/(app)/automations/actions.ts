@@ -9,6 +9,7 @@ import { appSettings, automations } from "@/db/schema";
 import { requireAdmin } from "@/lib/session";
 import { runOne, runScheduled } from "@/lib/automations/engine";
 import { snapshotTask } from "@/lib/automations/snapshot";
+import { selfTest } from "@/lib/automations/selftest";
 import { installTemplates } from "@/lib/automations/templates";
 
 const trig = z.object({ type: z.enum(["task_created", "field_changed", "task_completed", "comment_added", "subtasks_done", "overdue", "due_soon", "schedule"]) }).passthrough();
@@ -33,18 +34,41 @@ export async function saveAutomation(fd: FormData) {
   const admin = await requireAdmin();
   const id = fd.get("id") ? z.uuid().parse(fd.get("id")) : null;
   const v = parse(fd);
-  if (id) await db.update(automations).set({ ...v, updatedAt: new Date() }).where(eq(automations.id, id));
+  if (id) await db.update(automations).set({ ...v, enabled: false, verifiedAt: null, verifyNote: null, updatedAt: new Date() }).where(eq(automations.id, id));
   else await db.insert(automations).values({ ...v, enabled: false, createdBy: admin.id });
   revalidatePath("/automations");
   redirect("/automations");
 }
 
+async function verify(id: string): Promise<{ ok: boolean; lines: string[] }> {
+  const [a] = await db.select().from(automations).where(eq(automations.id, id));
+  if (!a) return { ok: false, lines: ["Automation not found"] };
+  const r = await selfTest(a);
+  await db.update(automations).set({
+    verifiedAt: r.ok ? new Date() : null, verifyNote: r.lines.join("\n").slice(0, 2000), ...(r.ok ? {} : { enabled: false }),
+  }).where(eq(automations.id, id));
+  revalidatePath("/automations");
+  return r;
+}
+
+/** Turning ON always runs the self-test first; it only goes live if the test passes. */
 export async function toggleAutomation(fd: FormData) {
   await requireAdmin();
   const id = z.uuid().parse(fd.get("id"));
   const [a] = await db.select({ enabled: automations.enabled }).from(automations).where(eq(automations.id, id));
-  if (a) await db.update(automations).set({ enabled: !a.enabled }).where(eq(automations.id, id));
+  if (!a) return;
+  if (a.enabled) await db.update(automations).set({ enabled: false }).where(eq(automations.id, id));
+  else {
+    const r = await verify(id);
+    if (r.ok) await db.update(automations).set({ enabled: true }).where(eq(automations.id, id));
+  }
   revalidatePath("/automations");
+}
+
+export async function runSelfTest(id: string): Promise<{ text: string }> {
+  await requireAdmin();
+  const r = await verify(z.uuid().parse(id));
+  return { text: `${r.ok ? "PASSED" : "FAILED"}\n${r.lines.join("\n")}` };
 }
 
 export async function deleteAutomation(fd: FormData) {

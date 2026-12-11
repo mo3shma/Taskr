@@ -1,7 +1,6 @@
 import "server-only";
-import { sql } from "drizzle-orm";
 import { db } from "@/db";
-import { automations, user } from "@/db/schema";
+import { automations } from "@/db/schema";
 import type { Action, Conditions, Trigger } from "./types";
 
 type Tpl = { key: string; name: string; description: string; enabled: boolean; trigger: Trigger; conditions?: Conditions; actions: Action[] };

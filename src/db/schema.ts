@@ -232,6 +232,8 @@ export const automations = pgTable("automations", {
   templateKey: text("template_key"),
   runCount: integer("run_count").notNull().default(0),
   lastRunAt: timestamp("last_run_at"),
+  verifiedAt: timestamp("verified_at"),
+  verifyNote: text("verify_note"),
   createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
