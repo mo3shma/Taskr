@@ -25,7 +25,7 @@ export default async function BoardPage() {
     })
     .from(tasks)
     .leftJoin(projects, eq(projects.id, tasks.projectId))
-    .where(and(sql`${tasks.parentId} is null`, sql`(${tasks.status} <> 'done' or coalesce(${tasks.completedAt}, ${tasks.updatedAt}) > now() - interval '30 days')`))
+    .where(and(sql`${tasks.parentId} is null`, sql`(${tasks.status} <> 'done' or ${tasks.section} = 'uat' or coalesce(${tasks.completedAt}, ${tasks.updatedAt}) > now() - interval '14 days')`))
     .orderBy(asc(tasks.position))
     .limit(1500);
 

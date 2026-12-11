@@ -6,6 +6,7 @@ import { requireEditor } from "@/lib/permissions";
 import { aiEnabled, aiJson, aiText } from "@/lib/ai";
 import { workspaceSnapshot } from "@/lib/ai-context";
 import { SECTIONS } from "@/lib/tasks";
+import { buildAiRead, saveAiRead } from "@/lib/ai-cache";
 
 const SYS = `You are the analyst inside a team task tracker. Use ONLY the JSON data you are given; never invent tasks, people or numbers. Be concise and concrete, name people and tasks, use short markdown with bullet points. If data is thin, say so.`;
 
@@ -22,23 +23,12 @@ async function guard<T>(fn: () => Promise<T>): Promise<T | { ok: false; text: st
 export type Callout = { tone: "risk" | "win" | "focus" | "info"; title: string; text: string };
 export type AiRead = { ok: boolean; error?: string; headline?: string; callouts?: Callout[] };
 
-/** One structured read for the dashboard: a headline plus short callouts (no walls of text). */
+/** Manual refresh from the dashboard; the result is cached for everyone. */
 export async function aiRead(): Promise<AiRead> {
   await requireUser();
-  if (!aiEnabled()) return { ok: false, error: "AI is not configured." };
-  try {
-    const r = await aiJson<{ headline?: string; callouts?: Callout[] }>(
-      SYS + ` Reply ONLY with JSON {"headline": string (max 14 words), "callouts": [{"tone": "risk"|"win"|"focus"|"info", "title": string (max 6 words), "text": string (max 22 words, name people/tasks and numbers)}]}. Give 5 to 7 callouts: risks first, then wins, then 2 focus points for next week.`,
-      JSON.stringify(await workspaceSnapshot()),
-    );
-    const callouts = (r.callouts ?? []).filter((c) => c && c.title && c.text).slice(0, 8).map((c) => ({
-      tone: (["risk", "win", "focus", "info"].includes(c.tone) ? c.tone : "info") as Callout["tone"],
-      title: String(c.title).slice(0, 60), text: String(c.text).slice(0, 220),
-    }));
-    return { ok: true, headline: String(r.headline ?? "").slice(0, 120), callouts };
-  } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "AI request failed" };
-  }
+  const r = await buildAiRead();
+  if (r.ok) await saveAiRead(r);
+  return r;
 }
 
 export async function askQuestion(question: string): Promise<AiResult> {
