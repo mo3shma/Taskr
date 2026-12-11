@@ -61,6 +61,22 @@ export function taskValues(base: z.infer<typeof taskFields>, projectId: string |
   };
 }
 
+/** Replace only the people, or only the option links (used by dirty-only autosave). */
+export async function savePeople(taskId: string, r: { assignees: string[]; collaborators: string[] }) {
+  const collaborators = r.collaborators.filter((u) => !r.assignees.includes(u));
+  await db.delete(taskAssignees).where(eq(taskAssignees.taskId, taskId));
+  const people = [
+    ...r.assignees.map((userId) => ({ taskId, userId, role: "assignee" as const })),
+    ...collaborators.map((userId) => ({ taskId, userId, role: "collaborator" as const })),
+  ];
+  if (people.length) await db.insert(taskAssignees).values(people);
+}
+export async function saveOptions(taskId: string, options: string[]) {
+  const valid = options.length ? (await db.select({ id: taskOptions.id }).from(taskOptions).where(inArray(taskOptions.id, options))).map((o) => o.id) : [];
+  await db.delete(taskOptionLinks).where(eq(taskOptionLinks.taskId, taskId));
+  if (valid.length) await db.insert(taskOptionLinks).values(valid.map((optionId) => ({ taskId, optionId })));
+}
+
 /** Replace people and option links for a task. */
 export async function saveRelations(
   taskId: string,

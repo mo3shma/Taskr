@@ -74,9 +74,10 @@ export async function TaskView({ id, inModal = false }: { id: string; inModal?: 
     <div className="grid gap-6">
       {inModal && (
         <div className="-mb-3 flex justify-end">
-          <Link href={`/tasks/${id}`} prefetch={false} className="flex items-center gap-1.5 rounded px-2 py-1 text-xs text-muted hover:bg-accent" data-full-page>
+          {/* plain anchor = full document load, so the intercepting modal route is bypassed */}
+          <a href={`/tasks/${id}`} className="flex items-center gap-1.5 rounded px-2 py-1 text-xs text-muted hover:bg-accent">
             <Maximize2 size={14} /> Open as page
-          </Link>
+          </a>
         </div>
       )}
 

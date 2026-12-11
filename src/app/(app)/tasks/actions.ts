@@ -9,7 +9,7 @@ import { activity, attachments, comments, taskAssignees, taskDependencies, tasks
 import { requireEditor } from "@/lib/permissions";
 import { emitChange, emitSimple } from "@/lib/automations/engine";
 import { snapshotTask } from "@/lib/automations/snapshot";
-import { parseTaskForm, resolveProject, saveRelations, taskValues } from "./save";
+import { parseTaskForm, resolveProject, saveOptions, savePeople, saveRelations, taskValues } from "./save";
 
 export async function createTaskFull(formData: FormData) {
   const user = await requireEditor();
@@ -31,10 +31,27 @@ export async function updateTask(formData: FormData): Promise<{ changed: boolean
   const user = await requireEditor();
   const id = z.uuid().parse(formData.get("id"));
   const { base, ...rel } = parseTaskForm(formData);
-  const projectId = await resolveProject(base, user.id);
+  // Autosave sends only the fields the person actually edited (`_dirty`), so a stale form
+  // (or another person's edit, or an automation) is never overwritten by untouched fields.
+  const dirty = new Set(formData.getAll("_dirty").map(String));
+  const partial = dirty.size > 0;
   const before = await snapshotTask(id);
-  await db.update(tasks).set({ ...taskValues(base, projectId), updatedAt: new Date() }).where(eq(tasks.id, id));
-  await saveRelations(id, rel);
+  if (!partial) {
+    const projectId = await resolveProject(base, user.id);
+    await db.update(tasks).set({ ...taskValues(base, projectId), updatedAt: new Date() }).where(eq(tasks.id, id));
+    await saveRelations(id, rel);
+  } else {
+    const all = taskValues(base, null);
+    const set: Record<string, unknown> = {};
+    for (const k of ["title", "description", "section", "status", "priority", "taskType", "dueStart", "dueEnd", "triage"] as const) {
+      if (dirty.has(k)) set[k] = all[k];
+    }
+    if (dirty.has("status")) set.completedAt = base.status === "done" ? new Date() : null;
+    if (dirty.has("projectId") || dirty.has("newProject")) set.projectId = await resolveProject(base, user.id);
+    await db.update(tasks).set({ ...set, updatedAt: new Date() }).where(eq(tasks.id, id));
+    if (dirty.has("assignees") || dirty.has("collaborators")) await savePeople(id, rel);
+    if (dirty.has("options")) await saveOptions(id, rel.options);
+  }
   await db.insert(activity).values({ taskId: id, userId: user.id, action: "updated" });
   const after = await snapshotTask(id);
   let changed = false;

@@ -67,3 +67,18 @@ export async function saveColumnOrder(order: string[]) {
   await db.insert(appSettings).values({ key: "board_order", value: JSON.stringify(valid) }).onConflictDoUpdate({ target: appSettings.key, set: { value: JSON.stringify(valid) } });
   revalidatePath("/board");
 }
+
+/** Quick status change from a board card. Runs automations (e.g. Done -> UAT) and returns the final state. */
+export async function setTaskStatus(input: { id: string; status: "not_started" | "in_progress" | "done" }): Promise<{ section: string | null; status: string }> {
+  const user = await requireEditor();
+  const d = z.object({ id: z.uuid(), status: z.enum(["not_started", "in_progress", "done"]) }).parse(input);
+  const before = await snapshotTask(d.id);
+  if (!before) throw new Error("Task not found");
+  await db.update(tasks).set({ status: d.status, completedAt: d.status === "done" ? new Date() : null, updatedAt: new Date() }).where(eq(tasks.id, d.id));
+  await db.insert(activity).values({ taskId: d.id, userId: user.id, action: d.status === "done" ? "marked done" : d.status === "in_progress" ? "marked in progress" : "reopened" });
+  const after = await snapshotTask(d.id);
+  if (after) await emitChange(before, after, { actorId: user.id });
+  const final = await snapshotTask(d.id);
+  revalidatePath("/board");
+  return { section: final?.section ?? null, status: final?.status ?? d.status };
+}
