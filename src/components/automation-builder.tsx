@@ -66,7 +66,7 @@ export function AutomationBuilder({ save, initial, users, sections, optionNames 
     <form action={save} className="grid max-w-3xl gap-4">
       {initial?.id && <input type="hidden" name="id" value={initial.id} />}
       <input type="hidden" name="trigger" value={JSON.stringify(trigger)} />
-      <input type="hidden" name="conditions" value={JSON.stringify({ op, rules })} />
+      <input type="hidden" name="conditions" value={JSON.stringify({ op, rules, all: initial?.conditions.all })} />
       <input type="hidden" name="actions" value={JSON.stringify(actions)} />
 
       <div className="brut-card grid gap-2 p-4">
