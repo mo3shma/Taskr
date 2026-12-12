@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { currentBoard } from "@/lib/boards";
 import { requireUser } from "@/lib/session";
 import { CommercialDashboard } from "@/components/commercial-dashboard";
 import { latestCommercialDay, loadCommercial, monthly, rangeBounds, shiftYear, totals, type Range } from "@/lib/commercial";
@@ -10,11 +11,12 @@ export default async function CommercialPage({ searchParams }: { searchParams: P
   if ((me as { role?: string }).role !== "admin") redirect("/board");
   const sp = await searchParams;
   const range: Range = sp.range === "qtd" || sp.range === "ytd" ? sp.range : "mtd";
-  const latest = await latestCommercialDay();
+  const boardYear = (await currentBoard()).year;
+  const latest = await latestCommercialDay(boardYear);
   const ingestReady = (process.env.COMMERCIAL_INGEST_TOKEN?.length ?? 0) >= 20;
   const empty = { net: 0, conv: 0, spend: 0, gm0: 0, gm0Pct: null, base: null, adds: 0, churn: null, avgSpend: null, days: 0 };
   if (!latest) {
-    return <CommercialDashboard range={range} totals={empty} prev={null} months={monthly([], [], new Date().getFullYear(), `${new Date().getFullYear()}-01-01`)} startDay="-" endDay="no data yet" year={new Date().getFullYear()} isAdmin ingestReady={ingestReady} />;
+    return <CommercialDashboard range={range} totals={empty} prev={null} months={monthly([], [], boardYear, `${boardYear}-01-01`)} startDay="-" endDay={`no data for ${boardYear} yet`} year={boardYear} isAdmin ingestReady={ingestReady} />;
   }
   const { start, end } = rangeBounds(range, latest);
   const year = Number(end.slice(0, 4));

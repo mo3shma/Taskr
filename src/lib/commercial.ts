@@ -52,8 +52,9 @@ export async function loadCommercial(from: string, to: string): Promise<DayRow[]
   return r.map(({ updatedAt: _u, ...x }) => { void _u; return x; });
 }
 
-export async function latestCommercialDay(): Promise<string | null> {
-  const [r] = await db.select({ d: sql<string | null>`max(${commercialDaily.day}) filter (where ${commercialDaily.net} is not null)` }).from(commercialDaily);
+export async function latestCommercialDay(year?: number): Promise<string | null> {
+  const q = db.select({ d: sql<string | null>`max(${commercialDaily.day}) filter (where ${commercialDaily.net} is not null)` }).from(commercialDaily);
+  const [r] = await (year ? q.where(and(gte(commercialDaily.day, `${year}-01-01`), lte(commercialDaily.day, `${year}-12-31`))) : q);
   return r?.d ?? null;
 }
 
