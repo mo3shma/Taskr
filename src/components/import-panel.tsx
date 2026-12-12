@@ -54,7 +54,7 @@ export function ImportPanel({ configured, run, remove, sync }: { configured: boo
           disabled={pending}
           onClick={() => { if (confirm("Remove all tasks that were imported from Notion?")) start(async () => setMsg(await remove())); }}
           className="brut-btn disabled:opacity-50"
-          style={{ background: "#ff5c5c" }}
+          style={{ background: "#ff5c5c", color: "#111" }}
         >
           Remove imported tasks
         </button>

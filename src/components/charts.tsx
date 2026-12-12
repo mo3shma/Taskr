@@ -5,7 +5,7 @@ export function Kpi({ label, value, hint, color, spark }: { label: string; value
   return (
     <div className="brut-card relative overflow-hidden p-3">
       <div className="font-mono text-[11px] uppercase text-muted">{label}</div>
-      <div className="text-3xl font-bold leading-tight" style={color ? { color } : undefined}>{value}</div>
+      <div className="text-3xl font-bold leading-tight" style={color ? { color: `color-mix(in srgb, ${color} 62%, var(--ink))` } : undefined}>{value}</div>
       {hint && <div className="text-xs text-muted">{hint}</div>}
       {spark && spark.length > 1 && <Spark data={spark} color={color ?? C.blue} />}
     </div>

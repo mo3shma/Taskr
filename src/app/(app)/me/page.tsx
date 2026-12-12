@@ -96,12 +96,12 @@ export default async function MyDashboard({ searchParams }: { searchParams: Prom
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
-          ["Open assigned", counts.assigned, "var(--blue)"],
+          ["Open assigned", counts.assigned, "color-mix(in srgb, var(--blue) 45%, var(--card))"],
           ["Collaborating", counts.collab, "var(--accent)"],
-          ["Due in 7 days", counts.dueWeek, "var(--green)"],
-          ["Overdue", counts.overdue, counts.overdue ? "#ff5c5c" : "var(--card)"],
+          ["Due in 7 days", counts.dueWeek, "color-mix(in srgb, var(--green) 32%, var(--card))"],
+          ["Overdue", counts.overdue, counts.overdue ? "color-mix(in srgb, #e5484d 55%, var(--card))" : "var(--card)"],
         ].map(([label, n, c]) => (
-          <div key={label as string} className="brut-card p-3 text-[#111]" style={{ background: c as string }}>
+          <div key={label as string} className="brut-card p-3" style={{ background: c as string }}>
             <div className="text-2xl font-bold">{n}</div>
             <div className="font-mono text-xs">{label}</div>
           </div>
