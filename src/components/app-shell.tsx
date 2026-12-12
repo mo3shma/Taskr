@@ -18,7 +18,7 @@ const nav = [
   { href: "/list", label: "List", icon: List },
   { href: "/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/projects", label: "Projects", icon: FolderKanban },
-  { href: "/roadmap", label: "Roadmap", icon: Route },
+  { href: "/pipeline", label: "Pipeline", icon: Route },
   { href: "/stats", label: "Stats", icon: BarChart3 },
   { href: "/insights", label: "AI insights", icon: Sparkles },
 ];
