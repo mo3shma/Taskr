@@ -95,6 +95,7 @@ function ImportForm() {
       <form action={action} className="mt-2 grid gap-2">
         <p className="text-xs text-muted">Upload the dashboard history JSON (the file with start, net, conv, spend, base, adds, churn, gm0). Days already stored are replaced.</p>
         <input type="file" name="file" accept="application/json,.json" aria-label="History JSON file" className="text-sm" />
+        <textarea name="json" rows={3} placeholder="…or paste the JSON copied from the ARPU+ Campaign Dashboard (Send to Taskr button)" aria-label="Pasted JSON" className="w-full rounded-xl border border-ink/15 bg-card p-2 font-mono text-xs" />
         <button disabled={pending} className="brut-btn w-fit">{pending ? "Importing…" : "Import"}</button>
         {state && <p role="status" className={`text-sm ${state.ok ? "" : "font-bold"}`}>{state.msg}</p>}
       </form>
