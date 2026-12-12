@@ -105,7 +105,8 @@ export default async function RoadmapPage({ searchParams }: { searchParams: Prom
   return (
     <div className="grid max-w-6xl gap-4">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-bold">Roadmap</h1>
+        <h1 className="text-2xl font-bold">Planned phases</h1>
+        <Link href="/pipeline" className="text-sm font-semibold underline">← Pipeline (live)</Link>
         <Link className="brut-btn" href={q(year - 1, projectId)}>‹</Link>
         <span className="font-mono text-lg font-bold">{year}</span>
         <Link className="brut-btn" href={q(year + 1, projectId)}>›</Link>

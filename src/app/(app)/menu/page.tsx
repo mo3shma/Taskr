@@ -17,7 +17,7 @@ export default async function MenuPage() {
       <Link href="/projects" className={link}><FolderKanban size={20} /> Projects</Link>
       <Link href="/calendar" className={link}><CalendarDays size={20} /> Calendar</Link>
       <Link href="/insights" className={link}><Sparkles size={20} /> AI insights</Link>
-      <Link href="/roadmap" className={link}><Route size={20} /> Roadmap</Link>
+      <Link href="/pipeline" className={link}><Route size={20} /> Pipeline</Link>
       <Link href="/stats" className={link}><BarChart3 size={20} /> Stats</Link>
       {(me as { role?: string }).role === "admin" && <Link href="/commercial" className={link}><TrendingUp size={20} /> Commercial</Link>}
       {(me as { role?: string }).role === "admin" && <Link href="/automations" className={link}><Zap size={20} /> Automations</Link>}
