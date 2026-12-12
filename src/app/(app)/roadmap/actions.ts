@@ -162,3 +162,33 @@ export async function clearNotes(fd: FormData) {
   if (ids.length) await db.delete(roadmapNotes).where(inArray(roadmapNotes.id, ids));
   revalidatePath("/roadmap");
 }
+
+// ---------- interactive lanes (called from client components) ----------
+export async function moveItem(input: { id: string; periodType: "year" | "quarter" | "month"; period: number }) {
+  await requireEditor();
+  const d = z.object({ id: z.string().uuid(), periodType: z.enum(["year", "quarter", "month"]), period: z.number().int().min(0).max(12) }).parse(input);
+  await db.update(roadmapItems).set({ periodType: d.periodType, period: normPeriod(d.periodType, d.period), updatedAt: new Date() }).where(eq(roadmapItems.id, d.id));
+  revalidatePath("/roadmap");
+}
+
+export async function quickCreateItem(input: { title: string; projectId: string | null; year: number; periodType: "year" | "quarter" | "month"; period: number; taskId?: string }) {
+  const u = await requireEditor();
+  const d = z.object({
+    title: z.string().trim().min(1).max(300), projectId: z.string().uuid().nullable(), year: z.number().int().min(2000).max(2100),
+    periodType: z.enum(["year", "quarter", "month"]), period: z.number().int().min(0).max(12), taskId: z.string().uuid().optional(),
+  }).parse(input);
+  const [row] = await db.insert(roadmapItems).values({
+    boardId: await currentBoardId(), projectId: d.projectId, title: d.title, year: d.year, periodType: d.periodType,
+    period: normPeriod(d.periodType, d.period), createdBy: u.id,
+  }).returning({ id: roadmapItems.id });
+  if (d.taskId) await db.insert(roadmapItemTasks).values({ itemId: row.id, taskId: d.taskId }).onConflictDoNothing();
+  revalidatePath("/roadmap");
+  return row.id;
+}
+
+export async function setItemStatus(input: { id: string; status: "planned" | "active" | "done" | "dropped" }) {
+  await requireEditor();
+  const d = z.object({ id: z.string().uuid(), status: z.enum(["planned", "active", "done", "dropped"]) }).parse(input);
+  await db.update(roadmapItems).set({ status: d.status, updatedAt: new Date() }).where(eq(roadmapItems.id, d.id));
+  revalidatePath("/roadmap");
+}
