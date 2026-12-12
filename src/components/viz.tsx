@@ -32,16 +32,18 @@ export function useTip() {
 export function CountUp({ value, suffix = "", decimals = 0 }: { value: number; suffix?: string; decimals?: number }) {
   const ref = useRef<HTMLSpanElement>(null);
   const prev = useRef(0);
+  const fmt = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) + suffix;
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (reduced()) { el.textContent = value.toFixed(decimals) + suffix; prev.current = value; return; }
+    if (reduced()) { el.textContent = fmt(value); prev.current = value; return; }
     const o = { v: prev.current };
-    const t = gsap.to(o, { v: value, duration: 0.8, ease: "power2.out", onUpdate: () => { el.textContent = o.v.toFixed(decimals) + suffix; } });
+    const t = gsap.to(o, { v: value, duration: 0.8, ease: "power2.out", onUpdate: () => { el.textContent = fmt(o.v); } });
     prev.current = value;
     return () => { t.kill(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, suffix, decimals]);
-  return <span ref={ref}>{(0).toFixed(decimals) + suffix}</span>;
+  return <span ref={ref}>{fmt(0)}</span>;
 }
 
 /* ---------- KPI tile ---------- */

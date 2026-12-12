@@ -307,3 +307,16 @@ export const maintenanceBackups = pgTable("maintenance_backups", {
   data: text("data").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
+
+// Daily ARPU+ campaign figures (pushed by the dashboard helper or uploaded by an admin). One row per day.
+export const commercialDaily = pgTable("commercial_daily", {
+  day: date("day", { mode: "string" }).primaryKey(),
+  net: doublePrecision("net"),
+  conv: doublePrecision("conv"),
+  spend: doublePrecision("spend"),
+  base: doublePrecision("base"),
+  adds: doublePrecision("adds"),
+  churn: doublePrecision("churn"),
+  gm0: doublePrecision("gm0"),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
