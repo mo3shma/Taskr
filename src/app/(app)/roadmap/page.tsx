@@ -71,7 +71,7 @@ export default async function RoadmapPage({ searchParams }: { searchParams: Prom
             </label>
             <div className="flex gap-2">
               <button className="brut-btn">Save</button>
-              <button formAction={deleteItem} className="brut-btn" style={{ background: "#ff5c5c" }}>Delete</button>
+              <button formAction={deleteItem} className="brut-btn" style={{ background: "#ff5c5c", color: "#111" }}>Delete</button>
             </div>
           </form>
         ) : (

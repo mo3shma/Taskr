@@ -53,7 +53,7 @@ export function Stat({ label, value, suffix, decimals, hint, color, onClick, act
     <Tag type={onClick ? "button" : undefined} onClick={onClick} data-reveal
       className={`brut-card relative overflow-hidden p-3 text-left ${onClick ? "cursor-pointer" : ""} ${active ? "ring-2 ring-ink" : ""}`}>
       <div className="font-mono text-[11px] uppercase text-muted">{label}</div>
-      <div className="text-3xl font-bold leading-tight" style={color ? { color } : undefined}>
+      <div className="text-3xl font-bold leading-tight" style={color ? { color: `color-mix(in srgb, ${color} 62%, var(--ink))` } : undefined}>
         {value == null ? "n/a" : <CountUp value={value} suffix={suffix} decimals={decimals} />}
       </div>
       {hint && <div className="text-xs text-muted">{hint}</div>}
@@ -224,11 +224,11 @@ export function HeatCells({ cells, onSelect, selected }: { cells: { key: string;
   const max = Math.max(1, ...cells.map((c) => c.n));
   return (
     <div className="grid grid-cols-4 gap-1.5">
-      {cells.map((c, i) => (
+      {cells.map((c) => (
         <button key={c.key} type="button" disabled={!onSelect} onClick={() => onSelect?.(c.key)} data-reveal
-          className={`rounded-md border border-ink/20 p-2 text-center text-[#111] transition-transform hover:-translate-y-0.5 ${selected === c.key ? "ring-2 ring-ink" : ""}`}
-          style={{ background: `rgba(229,72,77,${c.n ? 0.15 + 0.7 * (c.n / max) : 0.05})` }}>
-          <div className="text-xl font-bold" style={{ color: i === 3 && c.n ? "#7a0d12" : undefined }}><CountUp value={c.n} /></div>
+          className={`rounded-md border border-ink/20 p-2 text-center transition-transform hover:-translate-y-0.5 ${selected === c.key ? "ring-2 ring-ink" : ""}`}
+          style={{ background: `color-mix(in srgb, #e5484d ${c.n ? Math.round(12 + 43 * (c.n / max)) : 4}%, var(--card))` }}>
+          <div className="text-xl font-bold"><CountUp value={c.n} /></div>
           <div className="font-mono text-[10px]">{c.label}</div>
         </button>
       ))}

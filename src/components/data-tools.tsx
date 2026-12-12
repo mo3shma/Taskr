@@ -21,7 +21,7 @@ export function DataTools({ wipe, sim, wipeSim, days }: { wipe: (fd: FormData) =
         <p className="text-sm text-muted">Removes every task, comment and roadmap item. Keeps sections, board order, automations and users. Cannot be undone.</p>
         <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); start(async () => add((await wipe(fd)).text)); }} className="flex flex-wrap gap-2">
           <input name="confirm" placeholder="Type DELETE ALL TASKS" className="min-h-10 min-w-0 flex-1 border-2 border-ink bg-card px-3 text-sm" />
-          <button disabled={busy} className="brut-btn" style={{ background: "#ff5c5c" }}>Delete all tasks</button>
+          <button disabled={busy} className="brut-btn" style={{ background: "#ff5c5c", color: "#111" }}>Delete all tasks</button>
         </form>
       </section>
       <section className="brut-card grid gap-2 p-4">

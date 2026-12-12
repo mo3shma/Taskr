@@ -12,6 +12,7 @@ import { SortableContext, arrayMove, horizontalListSortingStrategy, useSortable,
 import { CSS } from "@dnd-kit/utilities";
 import { Check, GripVertical, ArrowUpDown, Maximize2, Plus } from "lucide-react";
 import { type BoardSection, type BoardTask, type ColumnDef } from "@/lib/tasks";
+import { readableText } from "@/lib/color";
 import { SectionMenu } from "@/components/section-menu";
 import { addSection, createTask, moveTask, saveColumnOrder, setTaskStatus } from "@/app/(app)/board/actions";
 
@@ -105,7 +106,7 @@ function Card({ task, color, onStatus }: { task: BoardTask; color: string; onSta
 function DropChip({ section }: { section: ColumnDef }) {
   const { setNodeRef, isOver } = useDroppable({ id: `col:${section.value}`, data: { section: section.value } });
   return (
-    <div ref={setNodeRef} data-drop={`col:${section.value}`} className={`shrink-0 rounded-full border-2 px-3 py-2 text-sm font-bold text-[#111] ${isOver ? "scale-105 ring-2 ring-ink" : ""}`} style={{ background: section.color, borderColor: section.color }}>
+    <div ref={setNodeRef} data-drop={`col:${section.value}`} className={`shrink-0 rounded-full border-2 px-3 py-2 text-sm font-bold ${isOver ? "scale-105 ring-2 ring-ink" : ""}`} style={{ background: section.color, borderColor: section.color }}>
       {section.label}
     </div>
   );
@@ -126,17 +127,17 @@ function Column({
       style={{ transform: CSS.Translate.toString(transform), transition, opacity: isDragging ? 0.6 : 1, zIndex: isDragging ? 20 : undefined }}
       className={`flex shrink-0 flex-col gap-2 ${className ?? ""}`} aria-label={section.label} data-drop={`col:${section.value}`}
     >
-      <header className="group sticky top-0 z-10 flex items-center justify-between rounded-md px-2 py-1.5" style={{ background: section.color }}>
+      <header className="group sticky top-0 z-10 flex items-center justify-between rounded-md px-2 py-1.5" style={{ background: section.color, color: readableText(section.color) }}>
         <div className="flex min-w-0 items-center gap-1">
           {canEdit && (
             <button type="button" aria-label={`Drag to move the ${section.label} section`} title="Drag to reorder sections" {...attributes} {...listeners}
-              className="hidden size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded text-[#111]/60 hover:bg-black/10 active:cursor-grabbing md:flex">
+              className="hidden size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded opacity-70 hover:bg-black/10 active:cursor-grabbing md:flex">
               <GripVertical size={16} />
             </button>
           )}
-          <h2 className="truncate font-bold text-[#111]">{section.label}</h2>
+          <h2 className="truncate font-bold">{section.label}</h2>
         </div>
-        <span className="flex items-center gap-2 text-sm text-[#111]">
+        <span className="flex items-center gap-2 text-sm">
           <label className="relative flex size-7 cursor-pointer items-center justify-center rounded hover:bg-black/10" title={`Sort: ${SORTS.find((x) => x.value === sort)?.label}`}>
             <ArrowUpDown size={15} aria-hidden />
             <select aria-label={`Sort ${section.label}`} value={sort} onChange={(e) => onSort(e.target.value as SortMode)} className="absolute inset-0 cursor-pointer opacity-0">
@@ -376,10 +377,10 @@ export function Board({
             {labels.map((l) => <option key={l} value={l}>{l}</option>)}
           </select>
         </label>
-        <button type="button" aria-pressed={mine} onClick={() => setMine((v) => !v)} className={`min-h-10 border-2 border-ink px-3 font-bold ${mine ? "bg-accent text-[#111]" : "bg-card"}`}>
+        <button type="button" aria-pressed={mine} onClick={() => setMine((v) => !v)} className={`min-h-10 border-2 border-ink px-3 font-bold ${mine ? "bg-accent text-ink" : "bg-card"}`}>
           Mine
         </button>
-        <button type="button" aria-pressed={hideDone} onClick={() => setHideDone((v) => !v)} className={`min-h-10 border-2 border-ink px-3 font-bold ${hideDone ? "bg-accent text-[#111]" : "bg-card"}`}>
+        <button type="button" aria-pressed={hideDone} onClick={() => setHideDone((v) => !v)} className={`min-h-10 border-2 border-ink px-3 font-bold ${hideDone ? "bg-accent text-ink" : "bg-card"}`}>
           Hide completed
         </button>
       </div>
