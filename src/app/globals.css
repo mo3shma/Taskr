@@ -181,3 +181,7 @@ html[data-skin="arpu"] .bg-accent { background: var(--accent); }
 /* Contrast: on ARPU+ dark the tint variables are dark, so text on them must be light. */
 html[data-skin="arpu"].dark :is(.bg-pink, .bg-blue, .bg-green, .bg-orange, .bg-accent) { color: var(--ink); }
 html[data-skin="arpu"].dark .brut-btn:is(.\!bg-card, .bg-card) { color: var(--ink); }
+
+@keyframes rm-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes rm-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .rm-anim { animation: none !important; } }

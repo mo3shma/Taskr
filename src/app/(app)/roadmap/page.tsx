@@ -2,11 +2,12 @@ import { currentBoard } from "@/lib/boards";
 import Link from "next/link";
 import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { projects, roadmapSuggestions, tasks } from "@/db/schema";
+import { projects, roadmapItemTasks, roadmapSuggestions, tasks } from "@/db/schema";
 import { requireUser } from "@/lib/session";
 import { aiEnabled } from "@/lib/ai";
 import { loadRoadmap, recentNotes, MONTH_NAMES, QUARTER_MONTHS, type RoadmapItem } from "@/lib/roadmap";
-import { RoadmapGantt, pctOf } from "@/components/roadmap-gantt";
+import { pctOf } from "@/components/roadmap-gantt";
+import { RoadmapLanes, type Lane } from "@/components/roadmap-lanes";
 import { Kpi, Donut, C } from "@/components/charts";
 import { clearNotes, createItem, decideSuggestion, deleteItem, runAiReview, updateItem } from "./actions";
 
@@ -34,7 +35,7 @@ export default async function RoadmapPage({ searchParams }: { searchParams: Prom
   const ai = aiEnabled();
 
   const [projectList, items, notes, sugs, candidateTasks] = await Promise.all([
-    db.select({ id: projects.id, name: projects.name }).from(projects).where(eq(projects.boardId, boardId)).orderBy(asc(projects.name)),
+    db.select({ id: projects.id, name: projects.name, color: projects.color }).from(projects).where(eq(projects.boardId, boardId)).orderBy(asc(projects.name)),
     loadRoadmap(year, projectId, boardId),
     recentNotes(year, projectId, boardId),
     db.select().from(roadmapSuggestions).where(and(eq(roadmapSuggestions.boardId, boardId), eq(roadmapSuggestions.status, "pending"), eq(roadmapSuggestions.year, year), projectId ? eq(roadmapSuggestions.projectId, projectId) : sql`true`)).orderBy(asc(roadmapSuggestions.createdAt)),
@@ -44,6 +45,26 @@ export default async function RoadmapPage({ searchParams }: { searchParams: Prom
   ]);
   const linkedIds = [...new Set(items.flatMap((i) => i.taskIds))];
   const linkedTitles = new Map(linkedIds.length ? (await db.select({ id: tasks.id, title: tasks.title, status: tasks.status }).from(tasks).where(inArray(tasks.id, linkedIds))).map((t) => [t.id, `${t.title.slice(0, 70)}${t.status === "done" ? " (done)" : ""}`]) : []);
+
+  const unplannedRows = await db.select({ id: tasks.id, title: tasks.title, projectId: tasks.projectId, due: tasks.dueEnd }).from(tasks)
+    .where(and(eq(tasks.boardId, boardId), sql`${tasks.parentId} is null`, ne(tasks.status, "done"), sql`${tasks.projectId} is not null`, projectId ? eq(tasks.projectId, projectId) : sql`true`,
+      sql`not exists (select 1 from ${roadmapItemTasks} r where r.task_id = ${tasks.id})`))
+    .orderBy(sql`${tasks.dueEnd} asc nulls last`).limit(400);
+  const taskInfo = new Map(linkedIds.length ? (await db.select({ id: tasks.id, title: tasks.title, status: tasks.status }).from(tasks).where(inArray(tasks.id, linkedIds))).map((t) => [t.id, t]) : []);
+  const laneOf = (pid: string | null, name: string, color: string): Lane => ({
+    id: pid, name, color,
+    items: items.filter((i) => (i.projectId ?? null) === pid).map((i) => ({
+      id: i.id, title: i.title, notes: i.notes, periodType: i.periodType, period: i.period, status: i.status, total: i.total, done: i.done,
+      tasks: i.taskIds.map((id) => taskInfo.get(id)).filter((t): t is NonNullable<typeof t> => !!t),
+    })),
+    unplanned: unplannedRows.filter((t) => t.projectId === pid).slice(0, 25).map((t) => ({ id: t.id, title: t.title, due: t.due })),
+  });
+  const lanes: Lane[] = [
+    ...projectList.filter((p) => !projectId || p.id === projectId).map((p) => laneOf(p.id, p.name, p.color)),
+    ...(items.some((i) => !i.projectId) ? [laneOf(null, "General (no project)", "#9a9a94")] : []),
+  ];
+  const nowD = new Date();
+  const todayPos = nowD.getFullYear() === year ? ((nowD.getMonth() + (nowD.getDate() - 1) / 31) / 12) * 100 : null;
 
   const q = (y: number, p: string | null) => `/roadmap?year=${y}${p ? `&project=${p}` : ""}`;
   const yearItems = items.filter((i) => i.periodType === "year");
@@ -108,7 +129,7 @@ export default async function RoadmapPage({ searchParams }: { searchParams: Prom
               <Kpi label="Active now" value={by("active")} color={C.teal} />
               <Kpi label="Done" value={by("done")} hint={`${by("planned")} still planned`} color={C.violet} />
             </div>
-            <RoadmapGantt items={items} year={year} />
+            <RoadmapLanes lanes={lanes} year={year} canEdit={canEdit} todayPos={todayPos} />
             <div className="grid gap-4 md:grid-cols-2">
               <section className="brut-card grid gap-2 p-4">
                 <h2 className="text-lg font-bold">Progress by quarter</h2>
