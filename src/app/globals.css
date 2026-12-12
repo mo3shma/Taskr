@@ -4,6 +4,7 @@
 
 /* Notion-like palette. --ink is text, --line is borders. */
 :root {
+  --on-primary: #ffffff;
   --bg: #ffffff;
   --side: #f7f7f5;
   --card: #ffffff;
@@ -152,6 +153,7 @@ html[data-skin="arpu"] {
   --skin-num: #3660FA; --skin-head: #3660FA;
 }
 html[data-skin="arpu"].dark {
+  --on-primary: #1E1E1E;
   /* AMOLED, desktop-app style: pure black canvas, hairline borders instead of shadows/fills, soft off-white text, sparing accent */
   --bg: #000000; --side: #000000; --card: #0A0A0A; --ink: #ECECEC; --muted: #9A9A9A; --line: #2A2A2A; --accent: #1A1A1A;
   --pink: #2E1A24; --blue: #16203F; --green: #12261F; --orange: #2E2412; --primary: #BBCDFF;

@@ -9,7 +9,7 @@ import { SearchDialog } from "./search-dialog";
 import { BoardSwitcher, type BoardOpt } from "./board-switcher";
 import { Motion } from "./motion";
 import {
-  KanbanSquare, List, FolderKanban, Menu, UserRound, CalendarDays, BarChart3, Sparkles, Route, Users, PanelLeftClose, PanelLeftOpen, Sun, Moon, Bell, Zap, UserCog, Palette, Search,
+  KanbanSquare, List, FolderKanban, Menu, UserRound, CalendarDays, BarChart3, Sparkles, Route, Users, PanelLeftClose, PanelLeftOpen, Sun, Moon, Bell, Zap, UserCog, Palette, Search, TrendingUp,
 } from "lucide-react";
 
 const nav = [
@@ -131,6 +131,11 @@ export function AppShell({ children, isAdmin = false, unread = 0, boards = [], c
           <Bell size={20} />{!collapsed && <span>Notifications</span>}
           {unread > 0 && <span className="ml-auto bg-accent px-1.5 text-xs font-bold text-[#111]">{unread > 99 ? "99+" : unread}</span>}
         </Link>
+        {isAdmin && (
+          <Link href="/commercial" title="Commercial" aria-label="Commercial" className="flex min-h-8 items-center gap-2.5 rounded-md px-2 text-sm font-medium text-muted hover:bg-accent">
+            <TrendingUp size={20} />{!collapsed && <span>Commercial</span>}
+          </Link>
+        )}
         {isAdmin && (
           <Link href="/automations" title="Automations" aria-label="Automations" className="flex min-h-8 items-center gap-2.5 rounded-md px-2 text-sm font-medium text-muted hover:bg-accent">
             <Zap size={20} />{!collapsed && <span>Automations</span>}
